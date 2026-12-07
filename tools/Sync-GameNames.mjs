@@ -39,6 +39,7 @@ for (const [id, config] of Object.entries(languageConfig)) {
   pack.status = config.status
   pack.equippedPrefix = config.equippedPrefix
   pack.equippedSuffix = config.equippedSuffix
+  pack.ocrReplacements = config.ocrReplacements ?? {}
   for (const key of approved.artifactSets) {
     if (!localizedSets[key]) throw new Error(`Missing ${id} artifact set: ${key}`)
     pack.sets[key] = localizedSets[key]

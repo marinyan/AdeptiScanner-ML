@@ -102,7 +102,7 @@ namespace AdeptiScanner_GI
             label_dataversion.Text = "Data: " + Database.dataVersion;
             label_appversion.Text = "Program: V" + Database.programVersion;
             label_admin.Text = "Admin: " + IsAdministrator();
-            this.Text = "AdeptiScanner_GI V" + Database.programVersion;
+            this.Text = "AdeptiScanner-ML V" + Database.programVersion + " (experimental)";
             FormClosing += eventFormClosing;
             Activated += eventGotFocus;
             try
@@ -490,6 +490,7 @@ namespace AdeptiScanner_GI
                             System.Threading.Thread.Sleep(1000);
                         }
                         //test scroll distance
+                        System.Windows.Forms.Cursor.Position = new Point(gridArea.Left + gridArea.Width / 2, gridArea.Top + gridArea.Height / 2);
                         sim.Mouse.VerticalScroll(-1);
                         System.Threading.Thread.Sleep(scrollTestWait);
                         sim.Mouse.VerticalScroll(-1);
@@ -777,6 +778,7 @@ namespace AdeptiScanner_GI
                             System.Threading.Thread.Sleep(1000);
                         }
                         //test scroll distance
+                        System.Windows.Forms.Cursor.Position = new Point(gridArea.Left + gridArea.Width / 2, gridArea.Top + gridArea.Height / 2);
                         sim.Mouse.VerticalScroll(-1);
                         System.Threading.Thread.Sleep(scrollTestWait);
                         sim.Mouse.VerticalScroll(-1);

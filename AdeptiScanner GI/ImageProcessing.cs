@@ -1035,20 +1035,35 @@ namespace AdeptiScanner_GI
             }
 
             //Main stat
-            string prevRaw = "";
+            string previousLine = "";
+            i = 0; // A missed slot label must not skip the remaining name and stat rows.
             while (i < textRows.Count && textRows[i].Item2 <= typeMainArea.Top)
                 i++;
             for (; i < textRows.Count && textRows[i].Item1 < typeMainArea.Bottom; i++)
             {
-                string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.rarityData[rarity-1].MainStats, out ArtifactMainStatData? bestMatch, out int dist, out string rawText, prevRaw, saveImages, tessEngine);
-                
-                if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, Math.Max(2, rawText.Length - 2)) && rawText.Length - 2 >= Regex.Replace(rawText, @"[0-9]", "").Length)
+                string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.rarityData[rarity-1].MainStats, out ArtifactMainStatData? bestMatch, out int dist, out string rawText, "", saveImages, tessEngine);
+                if (!Regex.IsMatch(rawText, @"\d"))
+                {
+                    previousLine = rawText;
+                    continue;
+                }
+                if (previousLine.Length > 0)
+                {
+                    string combined = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.rarityData[rarity-1].MainStats, out ArtifactMainStatData? combinedMatch, out int combinedDist, out string combinedRaw, previousLine, saveImages, tessEngine);
+                    if (combinedMatch.HasValue && LanguagePack.Current.AcceptMatch(combinedRaw, combined, combinedDist, Math.Max(2, combinedRaw.Length - 2)))
+                    {
+                        foundArtifact.main = combinedMatch.Value;
+                        i++;
+                        break;
+                    }
+                }
+                if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, Math.Max(2, rawText.Length - 2)))
                 {
                     foundArtifact.main = bestMatch.Value;
                     i++;
                     break;
                 }
-                prevRaw = rawText;
+                previousLine = "";
             }
 
             //Level
@@ -1068,7 +1083,7 @@ namespace AdeptiScanner_GI
             //Substats
             foundArtifact.subs = new List<ArtifactSubStatData>();
             int substat = 0;
-            prevRaw = "";
+            string prevRaw = "";
             while (i < textRows.Count && textRows[i].Item2 <= subArea.Top)
                 i++;
             for (; i < textRows.Count && textRows[i].Item1 < subArea.Bottom; i++)

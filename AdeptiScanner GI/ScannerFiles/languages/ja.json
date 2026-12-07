@@ -522,7 +522,8 @@
     "KamisatoAyato": "神里綾人",
     "Dahlia": "ダリア",
     "Zhongli": "鍾離",
-    "Odette": "オデット"
+    "Odette": "オデット",
+    "Sandrone": "サンドローネ"
   },
   "weapons": {
     "SacrificialSword": "祭礼の剣",
@@ -758,6 +759,18 @@
     "BalladOfTheBoundlessBlue": "果てなき紺碧の唄",
     "BeginnersProtector": "新米の長槍"
   },
-  "ocrReplacements": {},
+  "ocrReplacements": {
+    "理の守": "理の冠",
+    "攻思力": "攻撃力",
+    "攻軸力": "攻撃力",
+    "了基御力": "防御力",
+    "基御力": "防御力",
+    "随御力": "防御力",
+    "会ダメージ": "会心ダメージ",
+    "元率チャージ効率": "元素チャージ効率",
+    "元チャージ効率": "元素チャージ効率",
+    "元列知": "元素熟知",
+    "元素部知": "元素熟知"
+  },
   "equippedSuffix": " 装備済"
 }

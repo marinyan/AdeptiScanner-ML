@@ -72,6 +72,21 @@ Check(Database.ArtifactNames.Count == 299 && Database.ArtifactNames.Any(x => x.S
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "HeartOfTheFurnace" && x.Text == "炉炎溶錬の心"), "Current Japanese set name");
 Check(Database.ArtifactNames.Any(x => x.SetKey == "HeartOfTheFurnace" && x.SlotKey == "flower" && x.Text == "鋳造者の推察"), "Current Japanese artifact name");
 Check(Database.Characters.Any(x => x.Key == "Odette" && x.Text == "オデット 装備済"), "Japanese equipped-character suffix");
+Check(Database.Characters.Any(x => x.Key == "Sandrone" && x.Text == "サンドローネ 装備済"), "Current Japanese equipped character");
+Check(LanguagePack.Current.Normalize("・会ダメージ+14.8%%") ==
+    LanguagePack.Current.Normalize("会心ダメージ+14.8%"), "Japanese OCR label and percent correction");
+Check(LanguagePack.Current.Normalize("・了基御力+32") ==
+    LanguagePack.Current.Normalize("防御力+32"), "Japanese defense OCR correction");
+Check(LanguagePack.Current.Normalize("理の守") == LanguagePack.Current.Normalize("理の冠"),
+    "Japanese artifact slot OCR correction");
+Database.FindClosestMatch("・会ダメージ+14.8%%", Database.rarityData[4].Substats,
+    out ArtifactSubStatData? correctedCrit, out int correctedCritDistance);
+Check(correctedCrit.HasValue && correctedCrit.Value.StatKey == "critDMG_" &&
+    correctedCrit.Value.StatValue == 14.8 && correctedCritDistance == 0,
+    "Corrected Japanese OCR resolves a legal substat");
+Database.FindClosestMatch("会心率+3.19%", Database.rarityData[4].Substats,
+    out ArtifactSubStatData? ambiguousCrit, out _);
+Check(!ambiguousCrit.HasValue, "Ambiguous Japanese percentage is rejected");
 Check(Database.WeaponNames.Any(x => x.Key == "AlleyHunter" && x.Text == "ダークアレイの狩人"), "Japanese weapon dictionary");
 Check(Database.rarityData[4].MainStats.Any(x => x.StatKey == "critRate_" && x.Level == 20 && x.Text.Contains("%")), "Japanese decimal percentage");
 Check(JToken.DeepEquals(enGood, MakeArtifact(0, false, false).toGOODArtifact()), "English and Japanese GOOD equivalence");
@@ -150,7 +165,7 @@ finally
         Directory.Delete(fixtureRoot, true);
 }
 Console.WriteLine("All language pack tests passed.");
-if (args.Length > 1)
+if (args.Length > 1 && File.Exists(args[1]))
 {
     LanguagePack.Activate(scannerRoot, "ja");
     Database.GenerateFilters();
@@ -161,6 +176,14 @@ if (args.Length > 1)
     Console.WriteLine("Saved Japanese screenshot: game=" + gameArea + ", artifact=" + artifactArea);
     if (artifactArea != Rectangle.Empty)
     {
+        using var gridImage = new Bitmap(artifactArea.X, screenshot.Height);
+        using (var graphics = Graphics.FromImage(gridImage))
+            graphics.DrawImage(screenshot, new Rectangle(0, 0, gridImage.Width, gridImage.Height),
+                new Rectangle(0, 0, gridImage.Width, gridImage.Height), GraphicsUnit.Pixel);
+        var gridPoints = ImageProcessing.equalizeGrid(
+            ImageProcessing.getArtifactGrid(gridImage, false, Point.Empty), screenshot.Height / 20, artifactArea.X / 20);
+        Console.WriteLine("Saved Japanese screenshot grid: " + gridPoints.Count + " positions; first row=" +
+            string.Join(", ", gridPoints.Take(10)));
         using var filtered = ImageProcessing.getArtifactImg(screenshot, artifactArea,
             out int[] rows, false, out bool locked, out bool astralMark, out bool elixirCrafted,
             out int rarity, out Rectangle typeMainArea, out Rectangle levelArea,
@@ -172,5 +195,45 @@ if (args.Length > 1)
         Console.WriteLine("Saved Japanese screenshot recognition: " + (item.IsInvalid() ? "invalid" : "valid"));
         Console.WriteLine($"Fields: piece={item.piece?.StatKey}, main={item.main?.StatKey}, mainLevel={item.main?.Level}, set={item.set?.Key}, subs={item.subs?.Count}, character={item.character?.Key}");
         if (!item.IsInvalid()) Console.WriteLine("GOOD artifact: " + item.toGOODArtifact().ToString(Newtonsoft.Json.Formatting.None));
+    }
+}
+else if (args.Length > 1 && Directory.Exists(args[1]))
+{
+    LanguagePack.Activate(scannerRoot, "ja");
+    Database.GenerateFilters();
+    using var cropEngine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel);
+    int limit = args.Length > 2 && int.TryParse(args[2], out int requested) ? requested : int.MaxValue;
+    foreach (string path in Directory.EnumerateFiles(args[1], "GenshinArtifactImg_*.png").OrderBy(x => x).Take(limit))
+    {
+        using var crop = new Bitmap(path);
+        using var filtered = ImageProcessing.getArtifactImg(crop, new Rectangle(0, 0, crop.Width, crop.Height),
+            out int[] rows, false, out bool locked, out bool astralMark, out bool elixirCrafted,
+            out int rarity, out Rectangle typeMainArea, out Rectangle levelArea,
+            out Rectangle subArea, out Rectangle setArea, out Rectangle charArea);
+        Artifact item = ImageProcessing.getArtifacts(filtered, rows, false, cropEngine, locked,
+            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
+        Console.WriteLine($"{Path.GetFileName(path)}: {(item.IsInvalid() ? "invalid" : "valid")}; " +
+            $"rarity={rarity}, piece={item.piece?.StatKey}, main={item.main?.StatKey}/{item.main?.Level}, " +
+            $"set={item.set?.Key}, subs={item.subs?.Count}, character={item.character?.Key}, locked={item.locked}");
+        if (!item.IsInvalid()) Console.WriteLine("  GOOD: " + item.toGOODArtifact().ToString(Newtonsoft.Json.Formatting.None));
+        if (item.IsInvalid())
+        {
+            int rowStart = -1;
+            for (int y = 0; y < rows.Length; y++)
+            {
+                if (rows[y] > 0 && rowStart < 0) rowStart = y;
+                if ((rows[y] == 0 || y == rows.Length - 1) && rowStart >= 0)
+                {
+                    int start = Math.Max(0, rowStart - LanguagePack.Current.TextRowPadding);
+                    int end = Math.Min(filtered.Height, y + LanguagePack.Current.TextRowPadding);
+                    if (end > start)
+                    {
+                        ImageProcessing.OCRRowSimple(filtered, start, end, out string raw, "", false, cropEngine);
+                        Console.WriteLine($"  {start}-{end}: {raw}");
+                    }
+                    rowStart = -1;
+                }
+            }
+        }
     }
 }

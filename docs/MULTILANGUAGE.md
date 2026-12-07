@@ -14,8 +14,8 @@ If an upstream game-data update adds a key absent from the selected Japanese pac
 
 | Game language | Data coverage in bundled file | OCR model | Validation |
 | --- | --- | --- | --- |
-| English | 63 sets, 117 characters, 232 weapons | Existing `genshin` | Dictionary and GOOD regression tests pass; original in-game behavior not rerun here |
-| Japanese | Same GOOD keys | `jpn` from tessdata_fast | Dictionary, normalization, legal-value and GOOD tests pass; a saved Japanese screenshot produced a valid GOOD artifact; live capture and automation remain unverified |
+| English | 63 sets, 118 characters, 232 weapons | Existing `genshin` | Dictionary and GOOD regression tests pass; original in-game behavior not rerun here |
+| Japanese | Same GOOD keys | `jpn` from tessdata_fast | Dictionary, normalization, legal-value and GOOD tests pass; one saved screenshot and two manually captured items produced valid GOOD artifacts; short automatic run tested, full inventory unverified |
 
 No other language pack is bundled. The UI lists only packs whose model files are present. An additional pack must be tested before claiming support.
 
@@ -23,7 +23,7 @@ No other language pack is bundled. The UI lists only packs whose model files are
 
 `tools/Generate-LanguagePacks.ps1` builds packs from the existing `ArtifactInfo.json` and Genshin Optimizer's locale files. The English pack is generated from the original display names. For other locales the generator uses `statKey_gen.json`, `artifactNames_gen.json`, `charNames_gen.json` and `weapon_<GOOD-key>_gen.json`. Individual artifact names come from `artifact_<set-key>_gen.json` for both languages. Missing names fail generation. This version was generated from Genshin Optimizer revision `39eccbe92791c5ca4f43d52dbfc91c93378f6bd0`.
 
-The bundled game data was extended with the released `HeartOfTheFurnace` and `ScarletProof` sets and `Odette` character. `tools/current-game-names.json` lists approved new GOOD keys; `node tools/Sync-GameNames.mjs <genshin-optimizer-root>` copies their English source names and both languages' translations from Genshin Optimizer. Re-running it is idempotent. Future game data updates should add verified keys to that list, run the sync, then run the test suite. No translated names are entered by hand.
+The bundled game data was extended with the released `HeartOfTheFurnace` and `ScarletProof` sets and `Odette` and `Sandrone` characters. `tools/current-game-names.json` lists approved new GOOD keys; `node tools/Sync-GameNames.mjs <genshin-optimizer-root>` copies their English source names and both languages' translations from Genshin Optimizer. Re-running it is idempotent. Future game data updates should add verified keys to that list, run the sync, then run the test suite. No translated names are entered by hand.
 
 1. Add a language entry to `tools/language-config.json` with ID, OCR model, row and number rules, prefix/suffix, five slot names and honest verification status. No scanner C# change is needed.
 2. Put the locale source under `libs/gi/dm-localization/assets/locales/<id>` in a local Genshin Optimizer checkout. If a locale uses different UI text or different stat names, verify them against screenshots before release.
@@ -43,12 +43,14 @@ With a saved screenshot, select the correct Game language and hold Shift when cl
 
 A user-supplied 2559×1599 Japanese screenshot was replayed locally. Fullscreen game bounds and the artifact panel were detected; the panel was `(1801,176,545,1247)`. After updating the name data, its 5-star `炉炎溶錬の心` flower produced GOOD keys `HeartOfTheFurnace`, `flower`, `hp`, level 20 and location `Odette`. The four substats were 9.3% CRIT Rate, 31 ATK, 40 Elemental Mastery and 11.7% DEF, matching the visible panel. The item was unlocked. The image is not included in this repository because it contains the user's account identifier. This is one saved-image check, not a live capture or automated inventory run. Remaining checks:
 
+A live manual capture exported this flower and one equipped feather with the correct unlocked state. A short administrator-run automatic capture exported 16 items and recorded 15 failed panel crops. Replaying those crops found repeated Japanese OCR confusions in stat and slot labels, plus a case where an unreadable slot caused the main stat row to be skipped. After moving the corrections into the Japanese pack and reading main stats independently, 14 of those 15 crops produced legal GOOD records whose values were compared with the visible panels. The remaining crop OCR read `3.19%` for a visible `3.1%` CRIT Rate; both `3.1%` and `3.9%` are one edit away, so this version rejects the item instead of guessing. The full automatic run still needs verification. The user's crops are not committed because they contain an account identifier.
+
 - Test artifact name wrapping, color-region anchors, slot/main stat, multiline set and character labels at 1600x900 and other supported resolutions.
 - Compare manual and automatic scans for 5-star +0 with three and four initial substats, a fourth unactivated substat, +4 through +20, lock and equipment state, and weapons.
 - Inspect rejected results and diagnostics, correct OCR/region parameters from evidence, and compare GOOD output of the same item in English and Japanese.
 - Benchmark scan speed and memory against the English baseline. No game run or performance measurement is claimed here.
 
-Fullscreen and borderless images no longer require a white Windows title bar when an artifact details panel is visible. The detector returns an empty result for a missing panel instead of indexing past the edge. Image crops use pixel-sized destination rectangles so high-DPI saved screenshots are not rescaled. Regression tests cover a blank frame and a synthetic 144-DPI borderless frame. Live capture on the user's display and other resolutions still need verification.
+Fullscreen and borderless images no longer require a white Windows title bar when an artifact details panel is visible. The detector returns an empty result for a missing panel instead of indexing past the edge. Image crops use pixel-sized destination rectangles so high-DPI saved screenshots are not rescaled. Regression tests cover a blank frame and a synthetic 144-DPI borderless frame. Manual live capture worked on the user's display; other resolutions and a full automatic run still need verification.
 
 ## Build and release
 

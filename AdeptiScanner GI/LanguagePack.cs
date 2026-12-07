@@ -113,7 +113,8 @@ namespace AdeptiScanner_GI
                 value = value.Replace(replacement.Key, replacement.Value);
             if (!string.IsNullOrEmpty(GroupSeparator)) value = value.Replace(GroupSeparator, "");
             if (DecimalSeparator != ".") value = value.Replace(DecimalSeparator, ".");
-            return Regex.Replace(value, @"[+: ]", "");
+            value = Regex.Replace(value, @"%+", "%");
+            return Regex.Replace(value, @"[+: ・•]", "");
         }
 
         public override string ToString() => DisplayName;

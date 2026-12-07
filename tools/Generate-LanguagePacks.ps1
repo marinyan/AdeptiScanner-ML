@@ -22,7 +22,7 @@ foreach ($id in $config.Keys) {
         decimalSeparator = $meta.decimalSeparator; groupSeparator = $meta.groupSeparator
         unactivatedSuffix = $meta.unactivatedSuffix; pieces = $meta.pieces
         stats = @{}; sets = @{}; artifactNames = @{}; characters = @{}; weapons = @{}
-        ocrReplacements = @{}
+        ocrReplacements = $meta.ocrReplacements ?? @{}
     }
     if (!$useSourceNames) {
         $statLabels = Get-Content (Join-Path $localeRoot 'statKey_gen.json') -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
