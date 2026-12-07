@@ -20,6 +20,10 @@ namespace AdeptiScanner_GI
         public bool SourceFallback { get; set; }
         public int RowPageSegMode { get; set; } = 11;
         public int TextRowPadding { get; set; } = 3;
+        public bool RetrySubstatsOnOriginalImage { get; set; }
+        public List<int> MainStatLabelThresholds { get; set; } = new();
+        public double MainStatLabelStartRatio { get; set; } = 0.035;
+        public double MainStatLabelWidthRatio { get; set; } = 0.39;
         public double MinSimilarity { get; set; } = 0.65;
         public string DecimalSeparator { get; set; } = ".";
         public string GroupSeparator { get; set; } = ",";

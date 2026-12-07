@@ -414,7 +414,7 @@ namespace AdeptiScanner_GI
             string stat = main.Value.StatKey;
             if (!AllowedMainBySlot.TryGetValue(slot, out var allowedStats) || !allowedStats.Contains(stat))
                 return true;
-            if (subs.Count(x => x.IsUnactivated) > 1 || (subs.Any(x => x.IsUnactivated) && (rarity != 5 || main.Value.Level != 0)))
+            if (subs.Count(x => x.IsUnactivated) > 1 || (subs.Any(x => x.IsUnactivated) && (rarity != 5 || main.Value.Level >= 4)))
                 return true;
 
             // basic rarity-based level/substat count 

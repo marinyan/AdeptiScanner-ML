@@ -999,12 +999,70 @@ namespace AdeptiScanner_GI
             return OCRRow(img, start, stop, dummy, out _, out _, out rawText, prevRaw, saveImages, tessEngine);
         }
 
+        private static string? ReadMainStatLabelFromOriginal(Bitmap? originalImage, Rectangle? originalArea,
+            int start, int stop, TesseractEngine tessEngine)
+        {
+            LanguagePack pack = LanguagePack.Current;
+            if (originalImage == null || pack.MainStatLabelThresholds.Count < 2 || stop <= start)
+                return null;
+
+            Rectangle panel = originalArea ?? new Rectangle(0, 0, originalImage.Width, originalImage.Height);
+            int left = (int)Math.Round(panel.Width * pack.MainStatLabelStartRatio);
+            int width = (int)Math.Round(panel.Width * pack.MainStatLabelWidthRatio);
+            Rectangle source = new Rectangle(panel.X + left, panel.Y + start, width, stop - start);
+            if (source.Width <= 0 || !new Rectangle(0, 0, originalImage.Width, originalImage.Height).Contains(source))
+                return null;
+
+            using Bitmap sourceRow = new Bitmap(source.Width, source.Height);
+            using (Graphics graphics = Graphics.FromImage(sourceRow))
+                graphics.DrawImage(originalImage, new Rectangle(0, 0, source.Width, source.Height), source, GraphicsUnit.Pixel);
+
+            var legalLabels = new HashSet<string>(pack.Stats.Values.Select(pack.Normalize));
+            List<string> exactLabels = new();
+            foreach (int threshold in pack.MainStatLabelThresholds)
+            {
+                using Bitmap thresholded = new Bitmap(sourceRow);
+                for (int y = 0; y < thresholded.Height; y++)
+                for (int x = 0; x < thresholded.Width; x++)
+                {
+                    Color pixel = thresholded.GetPixel(x, y);
+                    int brightness = (pixel.R + pixel.G + pixel.B) / 3;
+                    thresholded.SetPixel(x, y, brightness >= threshold ? Color.Black : Color.White);
+                }
+                using var page = tessEngine.Process(thresholded, (PageSegMode)pack.RowPageSegMode);
+                string label = pack.Normalize(page.GetText());
+                if (legalLabels.Contains(label))
+                    exactLabels.Add(label);
+            }
+            return exactLabels.Count >= 2 && exactLabels.Distinct().Count() == 1 ? exactLabels[0] : null;
+        }
+
+        private static bool OriginalLevelConfirms(Bitmap? originalImage, Rectangle? originalArea,
+            int start, int stop, int expectedLevel, TesseractEngine tessEngine)
+        {
+            if (originalImage == null || stop <= start)
+                return false;
+            Rectangle panel = originalArea ?? new Rectangle(0, 0, originalImage.Width, originalImage.Height);
+            Rectangle source = new Rectangle(panel.X, panel.Y + start,
+                Math.Min(panel.Width, (int)Math.Round(panel.Width * 0.23)), stop - start);
+            if (source.Width <= 0 || !new Rectangle(0, 0, originalImage.Width, originalImage.Height).Contains(source))
+                return false;
+            using Bitmap row = new Bitmap(source.Width, source.Height);
+            using (Graphics graphics = Graphics.FromImage(row))
+                graphics.DrawImage(originalImage, new Rectangle(0, 0, source.Width, source.Height), source, GraphicsUnit.Pixel);
+            using var page = tessEngine.Process(row, PageSegMode.SingleWord);
+            string text = page.GetText().Normalize(System.Text.NormalizationForm.FormKC);
+            Match levelMatch = Regex.Match(text, @"\+\s*(\d{1,2})(?!\d)");
+            return levelMatch.Success && int.TryParse(levelMatch.Groups[1].Value, out int level)
+                && level == expectedLevel;
+        }
+
         /// <summary>
         /// Extract stats from image to window text boxes
         /// </summary>
         /// <param name="img">Image of artifact area, filtered</param>
         /// <param name="rows">Filter results per row</param>
-        public static Artifact getArtifacts(Bitmap img, int[] rows, bool saveImages, TesseractEngine tessEngine, bool locked, bool astralMark, bool elixirCrafted, int rarity, Rectangle typeMainArea, Rectangle levelArea, Rectangle subArea, Rectangle setArea, Rectangle charArea)
+        public static Artifact getArtifacts(Bitmap img, int[] rows, bool saveImages, TesseractEngine tessEngine, bool locked, bool astralMark, bool elixirCrafted, int rarity, Rectangle typeMainArea, Rectangle levelArea, Rectangle subArea, Rectangle setArea, Rectangle charArea, Bitmap? originalImage = null, Rectangle? originalArea = null)
         {
             //get all potential text rows
             List<Tuple<int, int>> textRows = new List<Tuple<int, int>>();
@@ -1046,6 +1104,8 @@ namespace AdeptiScanner_GI
 
             //Main stat
             string previousLine = "";
+            int previousRowStart = 0;
+            int previousRowStop = 0;
             i = 0; // A missed slot label must not skip the remaining name and stat rows.
             while (i < textRows.Count && textRows[i].Item2 <= typeMainArea.Top)
                 i++;
@@ -1055,6 +1115,8 @@ namespace AdeptiScanner_GI
                 if (!Regex.IsMatch(rawText, @"\d"))
                 {
                     previousLine = rawText;
+                    previousRowStart = textRows[i].Item1;
+                    previousRowStop = textRows[i].Item2;
                     continue;
                 }
                 if (previousLine.Length > 0)
@@ -1073,10 +1135,27 @@ namespace AdeptiScanner_GI
                     i++;
                     break;
                 }
+                string? rereadLabel = ReadMainStatLabelFromOriginal(originalImage, originalArea,
+                    previousRowStart, previousRowStop, tessEngine);
+                if (rereadLabel != null)
+                {
+                    string rereadText = rereadLabel + rawText;
+                    string rereadResult = Database.FindClosestMatch(rereadText,
+                        Database.rarityData[rarity - 1].MainStats, out ArtifactMainStatData? rereadMatch,
+                        out int rereadDistance);
+                    if (rereadMatch.HasValue && rereadDistance == 0)
+                    {
+                        foundArtifact.main = rereadMatch.Value;
+                        i++;
+                        break;
+                    }
+                }
                 previousLine = "";
             }
 
             //Level
+            int matchedLevelRowStart = 0;
+            int matchedLevelRowStop = 0;
             while (i < textRows.Count && textRows[i].Item2 <= levelArea.Top)
                 i++;
             for (; i < textRows.Count && textRows[i].Item1 < levelArea.Bottom; i++)
@@ -1085,9 +1164,18 @@ namespace AdeptiScanner_GI
                 if (bestMatch.HasValue && dist == 0 && rawText.Length != 0)
                 {
                     foundArtifact.level = bestMatch.Value;
+                    matchedLevelRowStart = textRows[i].Item1;
+                    matchedLevelRowStop = textRows[i].Item2;
                     i++;
                     break;
                 }
+            }
+            if (foundArtifact.level.HasValue && foundArtifact.main.HasValue
+                && foundArtifact.level.Value.Key != foundArtifact.main.Value.Level
+                && OriginalLevelConfirms(originalImage, originalArea, matchedLevelRowStart,
+                    matchedLevelRowStop, foundArtifact.main.Value.Level, tessEngine))
+            {
+                foundArtifact.level = Database.ArtifactLevels.First(x => x.Key == foundArtifact.main.Value.Level);
             }
 
             //Substats
@@ -1103,6 +1191,33 @@ namespace AdeptiScanner_GI
                 const int artifactJunkRowLengthLimit = 5;
 
                 string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.rarityData[rarity-1].Substats, out ArtifactSubStatData? bestMatch, out int dist, out string rawText, prevRaw, saveImages, tessEngine);
+
+                int currentLimit = bestMatch.HasValue && bestMatch.Value.IsUnactivated ? inactiveArtifactDistLimit : activeArtifactDistLimit;
+                if (LanguagePack.Current.RetrySubstatsOnOriginalImage && originalImage != null
+                    && (!bestMatch.HasValue || !LanguagePack.Current.AcceptMatch(rawText, result, dist, currentLimit)))
+                {
+                    Rectangle panel = originalArea ?? new Rectangle(0, 0, originalImage.Width, originalImage.Height);
+                    Rectangle source = new Rectangle(panel.X, panel.Y + textRows[i].Item1,
+                        panel.Width, textRows[i].Item2 - textRows[i].Item1);
+                    if (source.Width > 0 && source.Height > 0
+                        && new Rectangle(0, 0, originalImage.Width, originalImage.Height).Contains(source))
+                    {
+                        using Bitmap originalRow = new Bitmap(source.Width, source.Height);
+                        using (Graphics graphics = Graphics.FromImage(originalRow))
+                            graphics.DrawImage(originalImage, new Rectangle(0, 0, source.Width, source.Height), source, GraphicsUnit.Pixel);
+                        string retry = OCRRow(originalRow, 0, originalRow.Height,
+                            Database.rarityData[rarity-1].Substats, out ArtifactSubStatData? retryMatch,
+                            out int retryDist, out string retryRaw, prevRaw, saveImages, tessEngine);
+                        int retryLimit = retryMatch.HasValue && retryMatch.Value.IsUnactivated ? inactiveArtifactDistLimit : activeArtifactDistLimit;
+                        if (retryMatch.HasValue && LanguagePack.Current.AcceptMatch(retryRaw, retry, retryDist, retryLimit))
+                        {
+                            result = retry;
+                            bestMatch = retryMatch;
+                            dist = retryDist;
+                            rawText = retryRaw;
+                        }
+                    }
+                }
 
                 if (substat < 3 || rarity != 5)
                 {

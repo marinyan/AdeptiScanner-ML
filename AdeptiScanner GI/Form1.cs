@@ -360,7 +360,7 @@ namespace AdeptiScanner_GI
                         {
                             filtered = ImageProcessing.getArtifactImg(filtered, area, out int[] rows, saveImages, out bool locked, out bool astralMark, out bool elixirCrafted, out int rarity, out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea, out Rectangle setArea, out Rectangle charArea);
 
-                            Artifact item = ImageProcessing.getArtifacts(filtered, rows, saveImages, threadEngines[threadIndex], locked, astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
+                            Artifact item = ImageProcessing.getArtifacts(filtered, rows, saveImages, threadEngines[threadIndex], locked, astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea, img, area);
 
                             if (item.IsInvalid())
                             {
@@ -668,7 +668,8 @@ namespace AdeptiScanner_GI
                             out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea,
                             out Rectangle setArea, out Rectangle charArea);
                         Artifact item = ImageProcessing.getArtifacts(filtered, rows, true, tessEngine, locked,
-                            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
+                            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea,
+                            diagnosticCrop, area);
                         AppendStatusText(item.ToString() + Environment.NewLine, false);
                     }
                 }
@@ -1198,7 +1199,7 @@ namespace AdeptiScanner_GI
             {
 
                 img_Filtered = ImageProcessing.getArtifactImg(img_Filtered, readArea, out filtered_rows, saveImages, out bool locked, out bool astralMark, out bool elixirCrafted, out int rarity, out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea, out Rectangle setArea, out Rectangle charArea);
-                Artifact artifact = ImageProcessing.getArtifacts(img_Filtered, filtered_rows, saveImages, tessEngine, locked, astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
+                Artifact artifact = ImageProcessing.getArtifacts(img_Filtered, filtered_rows, saveImages, tessEngine, locked, astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea, img_Raw, readArea);
                 if (artifact.IsInvalid())
                 {
                     displayInventoryItem(artifact);

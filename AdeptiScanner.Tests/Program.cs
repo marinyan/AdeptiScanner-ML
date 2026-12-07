@@ -53,6 +53,17 @@ Artifact enFour = MakeArtifact(0, true, false);
 Check(!enFour.IsInvalid(), "Unenhanced four-substat artifact");
 Artifact enInactive = MakeArtifact(0, false, true);
 Check(!enInactive.IsInvalid() && ((JArray)enInactive.toGOODArtifact()["unactivatedSubstats"]).Count == 1, "Unactivated substat retained");
+foreach (int lowLevel in new[] { 2, 3 })
+{
+    Artifact partlyEnhanced = MakeArtifact(0, false, true);
+    partlyEnhanced.main = Database.rarityData[4].MainStats.First(x => x.StatKey == "hp" && x.Level == lowLevel);
+    partlyEnhanced.level = Database.ArtifactLevels.First(x => x.Key == lowLevel);
+    Check(!partlyEnhanced.IsInvalid(), "Unactivated substat below +4: " + lowLevel);
+}
+Artifact activatedLevel = MakeArtifact(0, false, true);
+activatedLevel.main = Database.rarityData[4].MainStats.First(x => x.StatKey == "hp" && x.Level == 4);
+activatedLevel.level = Database.ArtifactLevels.First(x => x.Key == 4);
+Check(activatedLevel.IsInvalid(), "Unactivated substat at +4 is rejected");
 Artifact enEnhanced = MakeArtifact(20, true, false);
 Check(!enEnhanced.IsInvalid(), "Enhanced artifact roll validation");
 Artifact enCurrent = MakeArtifact(20, true, false);
@@ -81,6 +92,30 @@ Check(UiLocalization.Available(scannerRoot).First(x => x.Id == "en").Controls.Ke
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "GladiatorsFinale" && x.Text == "剣闘士のフィナーレ"), "Japanese set dictionary");
 Check(Database.ArtifactNames.Count == 299 && Database.ArtifactNames.Any(x => x.SetKey == "GladiatorsFinale" && x.SlotKey == "flower" && x.Text == "剣闘士の未練"), "Japanese artifact piece names");
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "HeartOfTheFurnace" && x.Text == "炉炎溶錬の心"), "Current Japanese set name");
+foreach (var (raw, key) in new (string Raw, string Key)[]
+{
+    ("店年奇直の断点>", "FragmentOfHarmonicWhimsy"),
+    ("生年大電の断点:", "FragmentOfHarmonicWhimsy"),
+    ("氷財を利う紀士:", "BlizzardStrayer"),
+    ("灰域の部に立つ甘胡の絵肖:", "ScrollOfTheHeroOfCinderCity"),
+    ("千五宇回:", "TenacityOfTheMillelith"),
+    ("千石宇回:", "TenacityOfTheMillelith"),
+    ("花海日縮の光:", "VourukashasGlow"),
+    ("※林の記悦:", "DeepwoodMemories"),
+    ("多癌の交で只かれる夜。:", "NighttimeWhispersInTheEchoingWoods"),
+    ("明の中と月の誤:", "AubadeOfMorningstarAndMoon"),
+    ("旧金の劇時:", "GoldenTroupe"),
+    ("家財の絶花:", "FlowerOfParadiseLost"),
+    ("重館肛醒形角記:", "HuskOfOpulentDreams"),
+    ("重館腕醒形骨記:", "HuskOfOpulentDreams")
+})
+{
+    string match = Database.FindClosestMatch(raw, Database.rarityData[4].Sets,
+        out ArtifactSetData? candidate, out int distance);
+    Check(candidate.HasValue && candidate.Value.Key == key &&
+        LanguagePack.Current.AcceptMatch(raw, match, distance, 5),
+        "Japanese observed set OCR: " + key + "/" + raw);
+}
 Check(Database.ArtifactNames.Any(x => x.SetKey == "HeartOfTheFurnace" && x.SlotKey == "flower" && x.Text == "鋳造者の推察"), "Current Japanese artifact name");
 Check(Database.Characters.Any(x => x.Key == "Odette" && x.Text == "オデット 装備済"), "Japanese equipped-character suffix");
 Check(Database.Characters.Any(x => x.Key == "Sandrone" && x.Text == "サンドローネ 装備済"), "Current Japanese equipped character");
@@ -106,6 +141,8 @@ Check(correctedCrit.HasValue && correctedCrit.Value.StatKey == "critDMG_" &&
 Database.FindClosestMatch("会心率+3.19%", Database.rarityData[4].Substats,
     out ArtifactSubStatData? ambiguousCrit, out _);
 Check(!ambiguousCrit.HasValue, "Ambiguous Japanese percentage is rejected");
+Check(LanguagePack.Current.Normalize("アクティナブ化待ち") == LanguagePack.Current.Normalize("未開放"),
+    "Split Japanese unactivated suffix OCR correction");
 Database.FindClosestMatch("・会心率*+2.79%%(アクティブ化待ち)", Database.rarityData[4].Substats,
     out ArtifactSubStatData? inactiveCrit, out int inactiveCritDistance);
 Check(inactiveCrit.HasValue && inactiveCrit.Value.StatKey == "critRate_" &&
@@ -217,7 +254,8 @@ if (args.Length > 1 && File.Exists(args[1]))
         Console.WriteLine($"Filtered regions: rarity={rarity}, locked={locked}, type={typeMainArea}, level={levelArea}, sub={subArea}, set={setArea}, character={charArea}");
         using var screenshotEngine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel);
         var item = ImageProcessing.getArtifacts(filtered, rows, false, screenshotEngine, locked,
-            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
+            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea,
+            screenshot, artifactArea);
         Console.WriteLine("Saved Japanese screenshot recognition: " + (item.IsInvalid() ? "invalid" : "valid"));
         Console.WriteLine($"Fields: piece={item.piece?.StatKey}, main={item.main?.StatKey}, mainLevel={item.main?.Level}, set={item.set?.Key}, subs={item.subs?.Count}, character={item.character?.Key}");
         if (!item.IsInvalid()) Console.WriteLine("GOOD artifact: " + item.toGOODArtifact().ToString(Newtonsoft.Json.Formatting.None));
@@ -229,6 +267,8 @@ else if (args.Length > 1 && Directory.Exists(args[1]))
     Database.GenerateFilters();
     using var cropEngine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel);
     int limit = args.Length > 2 && int.TryParse(args[2], out int requested) ? requested : int.MaxValue;
+    var replayed = new List<Artifact>();
+    int invalidCount = 0;
     foreach (string path in Directory.EnumerateFiles(args[1], "GenshinArtifactImg_*.png").OrderBy(x => x).Take(limit))
     {
         using var crop = new Bitmap(path);
@@ -237,14 +277,21 @@ else if (args.Length > 1 && Directory.Exists(args[1]))
             out int rarity, out Rectangle typeMainArea, out Rectangle levelArea,
             out Rectangle subArea, out Rectangle setArea, out Rectangle charArea);
         Artifact item = ImageProcessing.getArtifacts(filtered, rows, false, cropEngine, locked,
-            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
+            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea,
+            crop, new Rectangle(0, 0, crop.Width, crop.Height));
         Console.WriteLine($"{Path.GetFileName(path)}: {(item.IsInvalid() ? "invalid" : "valid")}; " +
             $"rarity={rarity}, piece={item.piece?.StatKey}, main={item.main?.StatKey}/{item.main?.Level}, " +
             $"set={item.set?.Key}, subs={item.subs?.Count}, unresolvedSubstat={item.unresolvedSubstat}, " +
-            $"character={item.character?.Key}, locked={item.locked}");
-        if (!item.IsInvalid()) Console.WriteLine("  GOOD: " + item.toGOODArtifact().ToString(Newtonsoft.Json.Formatting.None));
+            $"character={item.character?.Key}, locked={item.locked}, level={item.level?.Key}, " +
+            $"subValues={string.Join(',', item.subs?.Select(x => x.StatKey + '=' + x.StatValue + (x.IsUnactivated ? '?' : ' ')) ?? Enumerable.Empty<string>())}");
+        if (!item.IsInvalid())
+        {
+            replayed.Add(item);
+            Console.WriteLine("  GOOD: " + item.toGOODArtifact().ToString(Newtonsoft.Json.Formatting.None));
+        }
         if (item.IsInvalid())
         {
+            invalidCount++;
             int rowStart = -1;
             for (int y = 0; y < rows.Length; y++)
             {
@@ -262,5 +309,21 @@ else if (args.Length > 1 && Directory.Exists(args[1]))
                 }
             }
         }
+    }
+    Console.WriteLine($"Replay summary: valid={replayed.Count}, invalid={invalidCount}");
+    if (args.Length > 4)
+    {
+        if (invalidCount != 0) throw new InvalidOperationException("Refusing to merge an incomplete replay.");
+        string output = Path.GetFullPath(args[4]);
+        if (Path.GetFullPath(args[3]).Equals(output, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The merge output must differ from the source GOOD file.");
+        JObject good = JObject.Parse(File.ReadAllText(args[3]));
+        if (good["artifacts"] is not JArray artifacts)
+            throw new InvalidOperationException("The source GOOD file has no artifacts array.");
+        int originalCount = artifacts.Count;
+        foreach (Artifact artifact in replayed) artifacts.Add(artifact.toGOODArtifact());
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        File.WriteAllText(output, good.ToString(Newtonsoft.Json.Formatting.Indented));
+        Console.WriteLine($"Merged GOOD: {originalCount} + {replayed.Count} = {artifacts.Count}: {output}");
     }
 }

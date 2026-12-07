@@ -19,6 +19,10 @@ foreach ($id in $config.Keys) {
         status = $meta.status; equippedPrefix = $meta.equippedPrefix; equippedSuffix = $meta.equippedSuffix
         sourceFallback = $meta.sourceFallback; rowPageSegMode = $meta.rowPageSegMode
         textRowPadding = $meta.textRowPadding; minSimilarity = $meta.minSimilarity
+        retrySubstatsOnOriginalImage = $meta.retrySubstatsOnOriginalImage ?? $false
+        mainStatLabelThresholds = $meta.mainStatLabelThresholds ?? @()
+        mainStatLabelStartRatio = $meta.mainStatLabelStartRatio ?? 0.035
+        mainStatLabelWidthRatio = $meta.mainStatLabelWidthRatio ?? 0.39
         decimalSeparator = $meta.decimalSeparator; groupSeparator = $meta.groupSeparator
         unactivatedSuffix = $meta.unactivatedSuffix; pieces = $meta.pieces
         stats = @{}; sets = @{}; artifactNames = @{}; characters = @{}; weapons = @{}
