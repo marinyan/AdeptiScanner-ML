@@ -51,6 +51,11 @@ namespace AdeptiScanner_GI
         public string GetPlainText() => Text;
     }
 
+    public readonly record struct ArtifactNameData(string Text, string SetKey, string SlotKey) : IParsableData
+    {
+        public string GetPlainText() => Text;
+    }
+
     public readonly record struct WeaponNameData(string Text, string Key, int Rarity) : IParsableData
     {
         public string GetPlainText() => Text; // weapons currently only parse the GOOD name and assumes it's close enough to the english name
@@ -75,6 +80,7 @@ namespace AdeptiScanner_GI
         public static List<ArtifactLevelData> ArtifactLevels = new List<ArtifactLevelData>();
         public static Database[] rarityData = new Database[5];
         public static List<WeaponNameData> WeaponNames = new List<WeaponNameData>();
+        public static List<ArtifactNameData> ArtifactNames = new();
         public static Dictionary<WeaponNameData, List<WeaponLevelAndAscensionData>> WeaponLevels = new Dictionary<WeaponNameData, List<WeaponLevelAndAscensionData>>();
 
         public static Dictionary<int, string> CharacterNames = new Dictionary<int, string>();
@@ -395,6 +401,7 @@ namespace AdeptiScanner_GI
             Characters.Clear();
             ArtifactLevels.Clear();
             WeaponNames.Clear();
+            ArtifactNames.Clear();
             WeaponLevels.Clear();
             for (int i = 0; i < rarityData.Length; i++)
             {
@@ -470,6 +477,13 @@ namespace AdeptiScanner_GI
                     readEnka(entry_arr);
                 }
 
+            }
+
+            foreach (var item in LanguagePack.Current.ArtifactNames)
+            {
+                string[] keys = item.Key.Split(':', 2);
+                if (keys.Length == 2)
+                    ArtifactNames.Add(new ArtifactNameData(item.Value, keys[0], keys[1]));
             }
 
             //Level filter

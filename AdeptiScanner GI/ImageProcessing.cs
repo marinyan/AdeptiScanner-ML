@@ -1005,6 +1005,8 @@ namespace AdeptiScanner_GI
             foundArtifact.astralMark = astralMark;
             foundArtifact.elixirCrafted = elixirCrafted;
             foundArtifact.rarity = rarity;
+            if (rarity < 1 || rarity > 5)
+                return foundArtifact;
             i = 0;
             //Piece type
             while (i < textRows.Count && textRows[i].Item2 <= typeMainArea.Top)
@@ -1151,6 +1153,39 @@ namespace AdeptiScanner_GI
                 {
                     foundArtifact.character = bestMatch.Value;
                     break;
+                }
+            }
+
+            // The first artifact-name line may wrap. Use its stable set/slot mapping
+            // only as a fallback when a normal field was not recognized.
+            if ((foundArtifact.piece == null || foundArtifact.set == null) && Database.ArtifactNames.Count > 0)
+            {
+                string previous = "";
+                int examined = 0;
+                foreach (var row in textRows)
+                {
+                    if (row.Item1 >= typeMainArea.Bottom || examined++ >= 3) break;
+                    string matched = OCRRow(img, row.Item1, row.Item2, Database.ArtifactNames,
+                        out ArtifactNameData? name, out int distance, out string raw, previous, saveImages, tessEngine);
+                    if (name.HasValue && LanguagePack.Current.AcceptMatch(raw, matched, distance, 5))
+                    {
+                        bool conflict = (foundArtifact.piece.HasValue && foundArtifact.piece.Value.StatKey != name.Value.SlotKey)
+                            || (foundArtifact.set.HasValue && foundArtifact.set.Value.Key != name.Value.SetKey);
+                        if (conflict)
+                        {
+                            foundArtifact.piece = null;
+                            foundArtifact.set = null;
+                        }
+                        else
+                        {
+                            PieceData piece = Database.Pieces.FirstOrDefault(x => x.StatKey == name.Value.SlotKey);
+                            ArtifactSetData set = Database.rarityData[rarity - 1].Sets.FirstOrDefault(x => x.Key == name.Value.SetKey);
+                            if (piece.StatKey != null) foundArtifact.piece = piece;
+                            if (set.Key != null) foundArtifact.set = set;
+                        }
+                        break;
+                    }
+                    previous = raw;
                 }
             }
 

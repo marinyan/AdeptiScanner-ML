@@ -28,6 +28,7 @@ namespace AdeptiScanner_GI
         public Dictionary<string, string> Pieces { get; set; } = new();
         public Dictionary<string, string> Stats { get; set; } = new();
         public Dictionary<string, string> Sets { get; set; } = new();
+        public Dictionary<string, string> ArtifactNames { get; set; } = new();
         public Dictionary<string, string> Characters { get; set; } = new();
         public Dictionary<string, string> Weapons { get; set; } = new();
         public Dictionary<string, string> OcrReplacements { get; set; } = new();

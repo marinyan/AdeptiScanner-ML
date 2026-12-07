@@ -21,7 +21,7 @@ foreach ($id in $config.Keys) {
         textRowPadding = $meta.textRowPadding; minSimilarity = $meta.minSimilarity
         decimalSeparator = $meta.decimalSeparator; groupSeparator = $meta.groupSeparator
         unactivatedSuffix = $meta.unactivatedSuffix; pieces = $meta.pieces
-        stats = @{}; sets = @{}; characters = @{}; weapons = @{}
+        stats = @{}; sets = @{}; artifactNames = @{}; characters = @{}; weapons = @{}
         ocrReplacements = @{}
     }
     if (!$useSourceNames) {
@@ -46,6 +46,17 @@ foreach ($id in $config.Keys) {
                     if (!$setLabels.ContainsKey($entry.Value)) { throw "Missing $id set $($entry.Value)" }
                     $pack.sets[$entry.Value] = $setLabels[$entry.Value]
                 }
+            }
+        }
+    }
+    foreach ($setKey in $pack.sets.Keys) {
+        $path = Join-Path $localeRoot "artifact_$($setKey)_gen.json"
+        if (!(Test-Path -LiteralPath $path)) { throw "Missing $id artifact names for $setKey" }
+        $artifactLocale = Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
+        foreach ($piece in $artifactLocale.pieces.GetEnumerator()) {
+            if ($piece.Value.name) {
+                $compositeKey = '{0}:{1}' -f $setKey, $piece.Key
+                $pack.artifactNames[$compositeKey] = $piece.Value.name
             }
         }
     }
