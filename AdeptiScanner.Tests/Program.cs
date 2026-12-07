@@ -63,6 +63,15 @@ Artifact invalid = MakeArtifact(0, false, false);
 invalid.main = Database.rarityData[4].MainStats.First(x => x.StatKey == "atk" && x.Level == 0);
 Check(invalid.IsInvalid(), "Illegal slot-main-stat rejected");
 Check(Artifact.fromGOODArtifact(new JObject { ["rarity"] = 0 }) == null, "Invalid rarity rejected without exception");
+using (var sampleFooter = new Bitmap(20, 100))
+{
+    using (var graphics = Graphics.FromImage(sampleFooter)) graphics.Clear(Color.White);
+    using var redacted = ImageProcessing.RedactArtifactFooter(sampleFooter);
+    Check(redacted.GetPixel(10, 89).ToArgb() == Color.White.ToArgb() &&
+        redacted.GetPixel(10, 90).ToArgb() == Color.Black.ToArgb() &&
+        sampleFooter.GetPixel(10, 95).ToArgb() == Color.White.ToArgb(),
+        "Saved failure crop hides only the footer");
+}
 LanguagePack.Activate(scannerRoot, "ja");
 Database.GenerateFilters();
 UiLocalization.Initialize(scannerRoot, "ja");

@@ -659,19 +659,18 @@ namespace AdeptiScanner_GI
                     // The game account identifier is in the bottom-right footer.
                     // It is irrelevant to artifact recognition and must not be
                     // retained in saved failure crops.
-                    using (Bitmap diagnosticCrop = new Bitmap(img))
+                    using (Bitmap diagnosticCrop = ImageProcessing.RedactArtifactFooter(img))
                     {
-                        int footerTop = (int)(diagnosticCrop.Height * 0.9);
-                        using (Graphics graphics = Graphics.FromImage(diagnosticCrop))
-                            graphics.FillRectangle(Brushes.Black, 0, footerTop,
-                                diagnosticCrop.Width, diagnosticCrop.Height - footerTop);
                         string timestamp = DateTime.UtcNow.ToString("yyyy-MM-dd HH-mm-ssff");
                         diagnosticCrop.Save(Path.Join(Database.appDir, "images", "GenshinArtifactImg_" + timestamp + ".png"));
+                        using Bitmap filtered = ImageProcessing.getArtifactImg(diagnosticCrop, area, out int[] rows, true,
+                            out bool locked, out bool astralMark, out bool elixirCrafted, out int rarity,
+                            out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea,
+                            out Rectangle setArea, out Rectangle charArea);
+                        Artifact item = ImageProcessing.getArtifacts(filtered, rows, true, tessEngine, locked,
+                            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
+                        AppendStatusText(item.ToString() + Environment.NewLine, false);
                     }
-                    Bitmap filtered = new Bitmap(img);
-                    filtered = ImageProcessing.getArtifactImg(filtered, area, out int[] rows, true, out bool locked, out bool astralMark, out bool elixirCrafted, out int rarity, out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea, out Rectangle setArea, out Rectangle charArea);
-                    Artifact item = ImageProcessing.getArtifacts(filtered, rows, true, tessEngine, locked, astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
-                    AppendStatusText(item.ToString() + Environment.NewLine, false);
                 }
 
                 AppendStatusText("All bad results displayed" + Environment.NewLine, false);

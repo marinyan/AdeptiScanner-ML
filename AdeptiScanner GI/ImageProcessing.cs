@@ -14,6 +14,16 @@ namespace AdeptiScanner_GI
 {
     public class ImageProcessing
     {
+        public static Bitmap RedactArtifactFooter(Bitmap source)
+        {
+            Bitmap result = new Bitmap(source);
+            int footerTop = (int)(result.Height * 0.9);
+            using (Graphics graphics = Graphics.FromImage(result))
+                graphics.FillRectangle(Brushes.Black, 0, footerTop,
+                    result.Width, result.Height - footerTop);
+            return result;
+        }
+
         public static List<Point> getArtifactGrid(Bitmap areaImg, bool saveImages, Point coordOffset)
         {
             //Rectangle area = new Rectangle(gameArea.X, gameArea.Y, artifactArea.X - gameArea.X, gameArea.Height);
