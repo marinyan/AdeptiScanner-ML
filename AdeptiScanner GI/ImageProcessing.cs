@@ -1018,6 +1018,29 @@ namespace AdeptiScanner_GI
                 graphics.DrawImage(originalImage, new Rectangle(0, 0, source.Width, source.Height), source, GraphicsUnit.Pixel);
 
             var legalLabels = new HashSet<string>(pack.Stats.Values.Select(pack.Normalize));
+            string ReadExactLabel(Bitmap image)
+            {
+                using var page = tessEngine.Process(image, (PageSegMode)pack.RowPageSegMode);
+                string text = pack.Normalize(page.GetText());
+                return legalLabels.Contains(text) ? text : null;
+            }
+
+            // Small colored labels can lose the distinguishing first glyph
+            // during black/white filtering. Require two exact reads at
+            // different scales before using the original colors as evidence.
+            string nativeLabel = ReadExactLabel(sourceRow);
+            if (nativeLabel != null)
+            {
+                using Bitmap enlarged = new Bitmap(sourceRow.Width * 3, sourceRow.Height * 3);
+                using (Graphics graphics = Graphics.FromImage(enlarged))
+                {
+                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    graphics.DrawImage(sourceRow, 0, 0, enlarged.Width, enlarged.Height);
+                }
+                if (ReadExactLabel(enlarged) == nativeLabel)
+                    return nativeLabel;
+            }
+
             List<string> exactLabels = new();
             foreach (int threshold in pack.MainStatLabelThresholds)
             {
@@ -1055,6 +1078,26 @@ namespace AdeptiScanner_GI
             Match levelMatch = Regex.Match(text, @"\+\s*(\d{1,2})(?!\d)");
             return levelMatch.Success && int.TryParse(levelMatch.Groups[1].Value, out int level)
                 && level == expectedLevel;
+        }
+
+        public static bool HasMainStatLabelEvidence(string rawText, ArtifactMainStatData candidate)
+        {
+            // Several legal main stats share the same displayed value. A row
+            // containing only "46.6%" must not become "HP 46.6%" because HP
+            // has the shortest label in the dictionary.
+            static string Label(string text)
+            {
+                string normalized = LanguagePack.Current.Normalize(text);
+                return new string(normalized.TakeWhile(c => !char.IsDigit(c))
+                    .Where(char.IsLetter).ToArray());
+            }
+            string observed = Label(rawText);
+            string expected = Label(candidate.Text);
+            if (observed.Length == 0 || expected.Length == 0)
+                return false;
+            int maximumDistance = (int)Math.Floor(Math.Max(observed.Length, expected.Length)
+                * (1.0 - LanguagePack.Current.MinSimilarity));
+            return Database.LevenshteinDistance(observed, expected) <= maximumDistance;
         }
 
         /// <summary>
@@ -1122,14 +1165,16 @@ namespace AdeptiScanner_GI
                 if (previousLine.Length > 0)
                 {
                     string combined = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.rarityData[rarity-1].MainStats, out ArtifactMainStatData? combinedMatch, out int combinedDist, out string combinedRaw, previousLine, saveImages, tessEngine);
-                    if (combinedMatch.HasValue && LanguagePack.Current.AcceptMatch(combinedRaw, combined, combinedDist, Math.Max(2, combinedRaw.Length - 2)))
+                    if (combinedMatch.HasValue && HasMainStatLabelEvidence(combinedRaw, combinedMatch.Value)
+                        && LanguagePack.Current.AcceptMatch(combinedRaw, combined, combinedDist, Math.Max(2, combinedRaw.Length - 2)))
                     {
                         foundArtifact.main = combinedMatch.Value;
                         i++;
                         break;
                     }
                 }
-                if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, Math.Max(2, rawText.Length - 2)))
+                if (bestMatch.HasValue && HasMainStatLabelEvidence(rawText, bestMatch.Value)
+                    && LanguagePack.Current.AcceptMatch(rawText, result, dist, Math.Max(2, rawText.Length - 2)))
                 {
                     foundArtifact.main = bestMatch.Value;
                     i++;
@@ -1143,7 +1188,8 @@ namespace AdeptiScanner_GI
                     string rereadResult = Database.FindClosestMatch(rereadText,
                         Database.rarityData[rarity - 1].MainStats, out ArtifactMainStatData? rereadMatch,
                         out int rereadDistance);
-                    if (rereadMatch.HasValue && rereadDistance == 0)
+                    if (rereadMatch.HasValue && rereadDistance == 0
+                        && HasMainStatLabelEvidence(rereadText, rereadMatch.Value))
                     {
                         foundArtifact.main = rereadMatch.Value;
                         i++;

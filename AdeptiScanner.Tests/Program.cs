@@ -46,6 +46,11 @@ Check(LanguagePack.Current.Normalize("金珀・試作") == LanguagePack.Current.
     "Japanese weapon middle-dot normalization");
 Check(LanguagePack.Current.Normalize("HP1O.5%") == LanguagePack.Current.Normalize("HP10.5%"), "Numeric OCR confusion");
 Check(LanguagePack.Current.Normalize("HP12.3%") != LanguagePack.Current.Normalize("HP123%"), "Decimal point is significant");
+ArtifactMainStatData englishHpGoblet = Database.rarityData[4].MainStats.First(x =>
+    x.StatKey == "hp_" && x.Level == 20);
+Check(ImageProcessing.HasMainStatLabelEvidence("HP46.6%", englishHpGoblet) &&
+    !ImageProcessing.HasMainStatLabelEvidence("46.6%", englishHpGoblet),
+    "English main stat requires its label");
 var ambiguous = new List<SimpleParsable> { new("ABC"), new("ABD") };
 Database.FindClosestMatch("ABX", ambiguous, out SimpleParsable? guess, out _);
 Check(!guess.HasValue, "Ambiguous OCR rejected");
@@ -104,6 +109,18 @@ activatedLevel.level = Database.ArtifactLevels.First(x => x.Key == 4);
 Check(activatedLevel.IsInvalid(), "Unactivated substat at +4 is rejected");
 Artifact enEnhanced = MakeArtifact(20, true, false);
 Check(!enEnhanced.IsInvalid(), "Enhanced artifact roll validation");
+Artifact impossibleGoblet = MakeArtifact(20, true, false);
+impossibleGoblet.piece = Database.Pieces.First(x => x.StatKey == "goblet");
+impossibleGoblet.main = Database.rarityData[4].MainStats.First(x => x.StatKey == "hp_" && x.Level == 20);
+impossibleGoblet.subs[3] = Database.rarityData[4].Substats.First(x =>
+    x.StatKey == "hp_" && !x.IsUnactivated && x.MinRolls == 2 && x.MaxRolls == 2);
+Check(impossibleGoblet.IsInvalid(), "Main stat cannot also be an active substat");
+Artifact impossibleUnactivated = MakeArtifact(0, false, true);
+impossibleUnactivated.piece = Database.Pieces.First(x => x.StatKey == "sands");
+impossibleUnactivated.main = Database.rarityData[4].MainStats.First(x => x.StatKey == "hp_" && x.Level == 0);
+impossibleUnactivated.subs[^1] = Database.rarityData[4].Substats.First(x =>
+    x.StatKey == "hp_" && x.IsUnactivated);
+Check(impossibleUnactivated.IsInvalid(), "Main stat cannot also be an unactivated substat");
 Artifact enCurrent = MakeArtifact(20, true, false);
 enCurrent.set = Database.rarityData[4].Sets.First(x => x.Key == "HeartOfTheFurnace");
 enCurrent.character = Database.Characters.First(x => x.Key == "Odette");
@@ -130,6 +147,18 @@ Check(UiLocalization.Available(scannerRoot).First(x => x.Id == "en").Controls.Ke
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "GladiatorsFinale" && x.Text == "剣闘士のフィナーレ"), "Japanese set dictionary");
 Check(Database.ArtifactNames.Count == 299 && Database.ArtifactNames.Any(x => x.SetKey == "GladiatorsFinale" && x.SlotKey == "flower" && x.Text == "剣闘士の未練"), "Japanese artifact piece names");
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "HeartOfTheFurnace" && x.Text == "炉炎溶錬の心"), "Current Japanese set name");
+Database.FindClosestMatch("岩元素ダメージ46.6%", Database.rarityData[4].MainStats,
+    out ArtifactMainStatData? geoGoblet, out int geoDistance);
+Check(geoGoblet.HasValue && geoGoblet.Value.StatKey == "geo_dmg_" &&
+    geoGoblet.Value.Level == 20 && geoDistance == 0,
+    "Japanese Geo damage main stat is in the dictionary");
+ArtifactMainStatData hpGoblet = Database.rarityData[4].MainStats.First(x =>
+    x.StatKey == "hp_" && x.Level == 20);
+Check(!ImageProcessing.HasMainStatLabelEvidence("46.6%", hpGoblet) &&
+    !ImageProcessing.HasMainStatLabelEvidence("大元まダメージ46.6%", hpGoblet) &&
+    ImageProcessing.HasMainStatLabelEvidence("ＨＰ４６．６％", hpGoblet) &&
+    ImageProcessing.HasMainStatLabelEvidence("岩元素ダメージ46.6%", geoGoblet.Value),
+    "Numeric-only or unrelated main-stat label cannot become HP");
 foreach (var (raw, key) in new (string Raw, string Key)[]
 {
     ("店年奇直の断点>", "FragmentOfHarmonicWhimsy"),

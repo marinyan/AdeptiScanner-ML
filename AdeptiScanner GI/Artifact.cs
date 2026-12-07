@@ -410,6 +410,11 @@ namespace AdeptiScanner_GI
                 return true;
             if (subs.Select(x => x.StatKey).Distinct().Count() != subs.Count)
                 return true;
+            // A main stat cannot also appear as an active or unactivated substat.
+            // Reject an OCR match instead of exporting a plausible-looking but
+            // impossible GOOD record.
+            if (subs.Any(x => x.StatKey == main.Value.StatKey))
+                return true;
             string slot = piece.Value.StatKey;
             string stat = main.Value.StatKey;
             if (!AllowedMainBySlot.TryGetValue(slot, out var allowedStats) || !allowedStats.Contains(stat))
