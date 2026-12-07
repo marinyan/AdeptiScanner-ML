@@ -107,7 +107,9 @@ foreach (var (raw, key) in new (string Raw, string Key)[]
     ("旧金の劇時:", "GoldenTroupe"),
     ("家財の絶花:", "FlowerOfParadiseLost"),
     ("重館肛醒形角記:", "HuskOfOpulentDreams"),
-    ("重館腕醒形骨記:", "HuskOfOpulentDreams")
+    ("重館腕醒形骨記:", "HuskOfOpulentDreams"),
+    ("灰域の部に立つ甘在の絵当:", "ScrollOfTheHeroOfCinderCity"),
+    ("多癌の森で内かれる夜。:", "NighttimeWhispersInTheEchoingWoods")
 })
 {
     string match = Database.FindClosestMatch(raw, Database.rarityData[4].Sets,
