@@ -15,6 +15,7 @@ namespace AdeptiScanner_GI
         public FirstStart()
         {
             InitializeComponent();
+            UiLocalization.Apply(this);
         }
 
         private void button_AllUpdates_Click(object sender, EventArgs e)

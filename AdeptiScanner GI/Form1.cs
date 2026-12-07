@@ -71,6 +71,8 @@ namespace AdeptiScanner_GI
         internal string lastUpdateCheck = "";
         internal string uid = "";
         internal bool exportEquipStatus = true;
+        private string gameLanguageId = "en";
+        private string uiLanguageId = "en";
 
         private static InputSimulator sim = new InputSimulator();
 
@@ -93,6 +95,10 @@ namespace AdeptiScanner_GI
             loadSettings();
             InitializeComponent();
             finalizeLoadSettings();
+            UiLocalization.Apply(this);
+            gameLanguageId = LanguagePack.Current.Id;
+            uiLanguageId = UiLocalization.Current.Id;
+            InitializeLanguageControls();
             label_dataversion.Text = "Data: " + Database.dataVersion;
             label_appversion.Text = "Program: V" + Database.programVersion;
             label_admin.Text = "Admin: " + IsAdministrator();
@@ -101,7 +107,7 @@ namespace AdeptiScanner_GI
             Activated += eventGotFocus;
             try
             {
-                tessEngine = new TesseractEngine(Database.appDir + @"/tessdata", "genshin")
+                tessEngine = new TesseractEngine(Database.appDir + @"/tessdata", LanguagePack.Current.OcrModel)
                 {
                     DefaultPageSegMode = PageSegMode.SingleLine
                 };
@@ -119,7 +125,7 @@ namespace AdeptiScanner_GI
             {
                 threadRunning[i] = false;
                 threadQueues[i] = new ConcurrentQueue<Bitmap>();
-                threadEngines[i] = new TesseractEngine(Database.appDir + @"/tessdata", "genshin")
+                threadEngines[i] = new TesseractEngine(Database.appDir + @"/tessdata", LanguagePack.Current.OcrModel)
                 {
                     DefaultPageSegMode = PageSegMode.SingleLine
                 };
@@ -1465,6 +1471,52 @@ namespace AdeptiScanner_GI
 
         }
 
+        private void InitializeLanguageControls()
+        {
+            var layout = new TableLayoutPanel { Dock = DockStyle.Top, Height = 84, ColumnCount = 2, RowCount = 3 };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 57));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+            var gameLabel = new Label { Text = UiLocalization.Label("gameLanguageLabel", "Game language:"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+            var uiLabel = new Label { Text = UiLocalization.Label("uiLanguageLabel", "Scanner language:"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+            var gameChoice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+            var uiChoice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+            foreach (var pack in LanguagePack.Available(Database.appDir)) gameChoice.Items.Add(pack);
+            foreach (var locale in UiLocalization.Available(Database.appDir)) uiChoice.Items.Add(locale);
+            gameChoice.SelectedItem = gameChoice.Items.Cast<LanguagePack>().First(x => x.Id == gameLanguageId);
+            uiChoice.SelectedItem = uiChoice.Items.Cast<UiLocalization>().First(x => x.Id == uiLanguageId);
+            layout.Controls.Add(gameLabel, 0, 0);
+            layout.Controls.Add(gameChoice, 1, 0);
+            layout.Controls.Add(uiLabel, 0, 1);
+            layout.Controls.Add(uiChoice, 1, 1);
+            var diagnostics = new CheckBox { Text = UiLocalization.Label("diagnosticsLabel", "Save OCR diagnostics"), Checked = LanguagePack.DiagnosticsEnabled, Dock = DockStyle.Fill };
+            layout.SetColumnSpan(diagnostics, 2);
+            layout.Controls.Add(diagnostics, 0, 2);
+            diagnostics.CheckedChanged += (_, _) => { LanguagePack.DiagnosticsEnabled = diagnostics.Checked; saveSettings(); };
+            tabPage3.Controls.Add(layout);
+            tabPage3.Controls.SetChildIndex(layout, 0);
+            gameChoice.SelectedIndexChanged += (_, _) =>
+            {
+                string id = ((LanguagePack)gameChoice.SelectedItem).Id;
+                if (id == gameLanguageId) return;
+                gameLanguageId = id;
+                saveSettings();
+                Application.Restart();
+                Application.Exit();
+            };
+            uiChoice.SelectedIndexChanged += (_, _) =>
+            {
+                string id = ((UiLocalization)uiChoice.SelectedItem).Id;
+                if (id == uiLanguageId) return;
+                uiLanguageId = id;
+                saveSettings();
+                Application.Restart();
+                Application.Exit();
+            };
+        }
+
         public void SetUpdatePreferences(bool updateData, bool updateVersion)
         {
             if (InvokeRequired)
@@ -1663,6 +1715,9 @@ namespace AdeptiScanner_GI
         private void saveSettings()
         {
             JObject settings = new JObject();
+            settings["GameLanguage"] = gameLanguageId;
+            settings["UiLanguage"] = uiLanguageId;
+            settings["DiagnosticsMode"] = LanguagePack.DiagnosticsEnabled;
             settings["TravelerName"] = text_traveler.Text;
             settings["WandererName"] = text_wanderer.Text;
             settings["FilterMinLevel"] = minLevel;

@@ -924,7 +924,7 @@ namespace AdeptiScanner_GI
             //tessEngine.SetVariable("tessedit_char_whitelist", @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ9876543210+%,:() ");
             //Copy relevant part of image
             int height = stop - start;
-            Bitmap scanArea = new Bitmap(img.Width, height);
+            using Bitmap scanArea = new Bitmap(img.Width, height);
             using (Graphics g = Graphics.FromImage(scanArea))
             {
                 Rectangle sourceRect = new Rectangle(0, start, img.Width, height);
@@ -939,8 +939,10 @@ namespace AdeptiScanner_GI
 
             //Do OCR and append to prevRaw
             string text = prevRaw;
-            using (var page = tessEngine.Process(scanArea, PageSegMode.SparseText))
+            float confidence = 0;
+            using (var page = tessEngine.Process(scanArea, (PageSegMode)LanguagePack.Current.RowPageSegMode))
             {
+                confidence = page.GetMeanConfidence();
                 using (var iterator = page.GetIterator())
                 {
                     iterator.Begin();
@@ -950,11 +952,20 @@ namespace AdeptiScanner_GI
                     } while (iterator.Next(PageIteratorLevel.TextLine));
                 }
             }
+            string rawOutput = text;
             //mild filtering
             text = Regex.Replace(text, @"\s+", "");
             rawText = text;
 
             string bestMatch = Database.FindClosestMatch(text, validText, out result, out dist);
+            if (LanguagePack.DiagnosticsEnabled)
+            {
+                var candidates = validText.Select(x => new { text = x.GetPlainText(), distance = Database.LevenshteinDistance(text, x.GetPlainText()) })
+                    .OrderBy(x => x.distance).Take(5).Select(x => x.text + " (" + x.distance + ")").ToList();
+                ScanDiagnostics.WriteRow(scanArea, rawOutput, LanguagePack.Current.Normalize(text),
+                    result.HasValue ? bestMatch : "", dist, confidence, candidates,
+                    result.HasValue ? "candidate; field validation pending" : "ambiguous or no candidate");
+            }
             //Console.WriteLine("\nGot (" + dist + ") \"" + bestMatch + "\" from \"" + text + "\"");
 
             return bestMatch;
@@ -985,26 +996,25 @@ namespace AdeptiScanner_GI
                 int rowTop = i;
                 while (i + 1 < height && !(rows[i] == 0))
                     i++;
-                textRows.Add(Tuple.Create(Math.Max(0, rowTop - 3), Math.Min(height - 1, i + 3)));
+                int padding = LanguagePack.Current.TextRowPadding;
+                textRows.Add(Tuple.Create(Math.Max(0, rowTop - padding), Math.Min(height - 1, i + padding)));
             }
-
-            //first row guaranteed to be of no use (artifact name etc)
-            textRows.RemoveAt(0);
-
 
             Artifact foundArtifact = new Artifact();
             foundArtifact.locked = locked;
             foundArtifact.astralMark = astralMark;
             foundArtifact.elixirCrafted = elixirCrafted;
             foundArtifact.rarity = rarity;
+            if (rarity < 1 || rarity > 5)
+                return foundArtifact;
             i = 0;
             //Piece type
             while (i < textRows.Count && textRows[i].Item2 <= typeMainArea.Top)
                 i++;
-            for (; i < textRows.Count && textRows[i].Item2 > typeMainArea.Top; i++)
+            for (; i < textRows.Count && textRows[i].Item1 < typeMainArea.Bottom; i++)
             {
                 string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.Pieces, out PieceData? bestMatch, out int dist, out string rawText, "", saveImages, tessEngine);
-                if (bestMatch.HasValue && dist < 3)
+                if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, 3))
                 {
                     foundArtifact.piece = bestMatch.Value;
                     i++;
@@ -1016,11 +1026,11 @@ namespace AdeptiScanner_GI
             string prevRaw = "";
             while (i < textRows.Count && textRows[i].Item2 <= typeMainArea.Top)
                 i++;
-            for (; i < textRows.Count && textRows[i].Item2 > typeMainArea.Top; i++)
+            for (; i < textRows.Count && textRows[i].Item1 < typeMainArea.Bottom; i++)
             {
                 string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.rarityData[rarity-1].MainStats, out ArtifactMainStatData? bestMatch, out int dist, out string rawText, prevRaw, saveImages, tessEngine);
                 
-                if (bestMatch.HasValue && dist < rawText.Length - 2 && rawText.Length - 2 >= Regex.Replace(rawText, @"[0-9]", "").Length)
+                if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, Math.Max(2, rawText.Length - 2)) && rawText.Length - 2 >= Regex.Replace(rawText, @"[0-9]", "").Length)
                 {
                     foundArtifact.main = bestMatch.Value;
                     i++;
@@ -1032,10 +1042,10 @@ namespace AdeptiScanner_GI
             //Level
             while (i < textRows.Count && textRows[i].Item2 <= levelArea.Top)
                 i++;
-            for (; i < textRows.Count && textRows[i].Item2 > levelArea.Top; i++)
+            for (; i < textRows.Count && textRows[i].Item1 < levelArea.Bottom; i++)
             {
                 string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.ArtifactLevels, out ArtifactLevelData? bestMatch, out int dist, out string rawText, "", saveImages, tessEngine);
-                if (bestMatch.HasValue && rawText.Length != 0)
+                if (bestMatch.HasValue && dist == 0 && rawText.Length != 0)
                 {
                     foundArtifact.level = bestMatch.Value;
                     i++;
@@ -1049,7 +1059,7 @@ namespace AdeptiScanner_GI
             prevRaw = "";
             while (i < textRows.Count && textRows[i].Item2 <= subArea.Top)
                 i++;
-            for (; i < textRows.Count && textRows[i].Item2 > subArea.Top; i++)
+            for (; i < textRows.Count && textRows[i].Item1 < subArea.Bottom; i++)
             {
                 const int activeArtifactDistLimit = 3;
                 const int inactiveArtifactDistLimit = 6;
@@ -1060,7 +1070,7 @@ namespace AdeptiScanner_GI
                 if (substat < 3 || rarity != 5)
                 {
                     // basic case, no need to account for unactivated substats
-                    if (bestMatch.HasValue && dist < activeArtifactDistLimit)
+                    if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, activeArtifactDistLimit))
                     {
                         foundArtifact.subs.Add(bestMatch.Value);
                         substat++;
@@ -1073,8 +1083,8 @@ namespace AdeptiScanner_GI
                 else if (substat == 3)
                 {
                     if (bestMatch.HasValue 
-                        && (dist < activeArtifactDistLimit 
-                            || (bestMatch.Value.IsUnactivated && dist < inactiveArtifactDistLimit)))
+                        && (LanguagePack.Current.AcceptMatch(rawText, result, dist, activeArtifactDistLimit)
+                            || (bestMatch.Value.IsUnactivated && LanguagePack.Current.AcceptMatch(rawText, result, dist, inactiveArtifactDistLimit))))
                     {
                         foundArtifact.subs.Add(bestMatch.Value);
                         substat++;
@@ -1102,7 +1112,7 @@ namespace AdeptiScanner_GI
                     if (rawText.Length > prevRaw.Length + 2)
                     {
                         // something new was read (with slight junk margin), so we're done with substats either way
-                        if (bestMatch.HasValue && bestMatch.Value.IsUnactivated && dist < inactiveArtifactDistLimit)
+                        if (bestMatch.HasValue && bestMatch.Value.IsUnactivated && LanguagePack.Current.AcceptMatch(rawText, result, dist, inactiveArtifactDistLimit))
                         {
                             // replace previous sub
                             foundArtifact.subs[3] = bestMatch.Value;
@@ -1119,10 +1129,10 @@ namespace AdeptiScanner_GI
             prevRaw = "";
             while (i < textRows.Count && textRows[i].Item2 <= setArea.Top)
                 i++;
-            for (; i < textRows.Count && textRows[i].Item2 > setArea.Top; i++)
+            for (; i < textRows.Count && textRows[i].Item1 < setArea.Bottom; i++)
             {
                 string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.rarityData[rarity-1].Sets, out ArtifactSetData? bestMatch, out int dist, out string rawText, prevRaw, saveImages, tessEngine);
-                if (bestMatch.HasValue && dist < 5)
+                if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, 5))
                 {
                     foundArtifact.set = bestMatch.Value;
                     break;
@@ -1139,10 +1149,43 @@ namespace AdeptiScanner_GI
             for (i = textRows.Count - 1; i > Math.Max(0, textRows.Count - 6) && textRows[i].Item1 > charArea.Top - 10  ; i--)
             {
                 string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.Characters, out CharacterNameData? bestMatch, out int dist, out string rawText, "", saveImages, tessEngine);
-                if (bestMatch.HasValue && dist < 5)
+                if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, 5))
                 {
                     foundArtifact.character = bestMatch.Value;
                     break;
+                }
+            }
+
+            // The first artifact-name line may wrap. Use its stable set/slot mapping
+            // only as a fallback when a normal field was not recognized.
+            if ((foundArtifact.piece == null || foundArtifact.set == null) && Database.ArtifactNames.Count > 0)
+            {
+                string previous = "";
+                int examined = 0;
+                foreach (var row in textRows)
+                {
+                    if (row.Item1 >= typeMainArea.Bottom || examined++ >= 3) break;
+                    string matched = OCRRow(img, row.Item1, row.Item2, Database.ArtifactNames,
+                        out ArtifactNameData? name, out int distance, out string raw, previous, saveImages, tessEngine);
+                    if (name.HasValue && LanguagePack.Current.AcceptMatch(raw, matched, distance, 5))
+                    {
+                        bool conflict = (foundArtifact.piece.HasValue && foundArtifact.piece.Value.StatKey != name.Value.SlotKey)
+                            || (foundArtifact.set.HasValue && foundArtifact.set.Value.Key != name.Value.SetKey);
+                        if (conflict)
+                        {
+                            foundArtifact.piece = null;
+                            foundArtifact.set = null;
+                        }
+                        else
+                        {
+                            PieceData piece = Database.Pieces.FirstOrDefault(x => x.StatKey == name.Value.SlotKey);
+                            ArtifactSetData set = Database.rarityData[rarity - 1].Sets.FirstOrDefault(x => x.Key == name.Value.SetKey);
+                            if (piece.StatKey != null) foundArtifact.piece = piece;
+                            if (set.Key != null) foundArtifact.set = set;
+                        }
+                        break;
+                    }
+                    previous = raw;
                 }
             }
 
@@ -1163,7 +1206,8 @@ namespace AdeptiScanner_GI
                 int rowTop = i;
                 while (i + 1 < height && !(rows[i] == 0))
                     i++;
-                textRows.Add(Tuple.Create(Math.Max(0, rowTop - 3), Math.Min(height - 1, i + 3)));
+                int padding = LanguagePack.Current.TextRowPadding;
+                textRows.Add(Tuple.Create(Math.Max(0, rowTop - padding), Math.Min(height - 1, i + padding)));
             }
 
             Weapon foundWeapon = new Weapon();
@@ -1178,7 +1222,7 @@ namespace AdeptiScanner_GI
             for (; i < textRows.Count && textRows[i].Item2 > nameArea.Top; i++)
             {
                 string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.WeaponNames, out WeaponNameData? bestMatch, out int dist, out string rawText, prevRaw, saveImages, tessEngine);
-                if (bestMatch.HasValue && dist < 3)
+                if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, 3))
                 {
                     foundWeapon.name = bestMatch.Value;
                     i++;
@@ -1235,7 +1279,7 @@ namespace AdeptiScanner_GI
             for (i = textRows.Count - 1; i > Math.Max(0, textRows.Count - 6) && textRows[i].Item1 > charArea.Top - 10; i--)
             {
                 string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.Characters, out CharacterNameData? bestMatch, out int dist, out string rawText, "", saveImages, tessEngine);
-                if (bestMatch.HasValue && dist < 5)
+                if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, 5))
                 {
                     foundWeapon.character = bestMatch.Value;
                     break;

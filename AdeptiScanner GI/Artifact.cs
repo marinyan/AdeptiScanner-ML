@@ -7,6 +7,14 @@ namespace AdeptiScanner_GI
 {
     public class Artifact
     {
+        private static readonly Dictionary<string, HashSet<string>> AllowedMainBySlot = new()
+        {
+            ["flower"] = new() { "hp" },
+            ["plume"] = new() { "atk" },
+            ["sands"] = new() { "hp_", "atk_", "def_", "eleMas", "enerRech_" },
+            ["goblet"] = new() { "hp_", "atk_", "def_", "eleMas", "physical_dmg_", "anemo_dmg_", "geo_dmg_", "electro_dmg_", "hydro_dmg_", "pyro_dmg_", "cryo_dmg_", "dendro_dmg_" },
+            ["circlet"] = new() { "hp_", "atk_", "def_", "eleMas", "critRate_", "critDMG_", "heal_" }
+        };
         public PieceData? piece;
         public ArtifactMainStatData? main;
         public ArtifactLevelData? level; // unreliable
@@ -142,7 +150,7 @@ namespace AdeptiScanner_GI
                     if (minRollCount == maxRollCount)
                     {
                         // unambiguous
-                        totalRollCount = minRollCount;
+                        totalRollCount = maxRollCount;
                     } else if (maxRollCount > maxPossibleRollCount && minRollCount == maxPossibleRollCount)
                     {
                         // ambiguity solved because only 1 option is possible
@@ -150,7 +158,7 @@ namespace AdeptiScanner_GI
                     } else if (minRollCount < minPossibleRollCount && maxRollCount == minPossibleRollCount)
                     {
                         // ambiguity solved because only 1 option is possible
-                        totalRollCount = minRollCount;
+                        totalRollCount = maxRollCount;
                     }
                 }
 
@@ -200,6 +208,8 @@ namespace AdeptiScanner_GI
             {
                 return null;
             }
+            if (res.rarity < 1 || res.rarity > 5)
+                return null;
             Database rarityDb = Database.rarityData[res.rarity - 1];
             if (GOODArtifact.ContainsKey("setKey"))
             {
@@ -386,10 +396,21 @@ namespace AdeptiScanner_GI
         public bool IsInvalid()
         {
             // null on mandatory values
-            if (rarity < 0 || rarity > 5 || piece == null || main == null || subs == null || set == null)
+            if (rarity < 1 || rarity > 5 || piece == null || main == null || subs == null || set == null)
             {
                 return true;
             }
+
+            if (level.HasValue && level.Value.Key != main.Value.Level)
+                return true;
+            if (subs.Select(x => x.StatKey).Distinct().Count() != subs.Count)
+                return true;
+            string slot = piece.Value.StatKey;
+            string stat = main.Value.StatKey;
+            if (!AllowedMainBySlot.TryGetValue(slot, out var allowedStats) || !allowedStats.Contains(stat))
+                return true;
+            if (subs.Count(x => x.IsUnactivated) > 1 || (subs.Any(x => x.IsUnactivated) && (rarity != 5 || main.Value.Level != 0)))
+                return true;
 
             // basic rarity-based level/substat count 
             if ((rarity == 1 && (main.Value.Level > 4 || subs.Count > 1))

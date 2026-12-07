@@ -19,6 +19,8 @@ namespace AdeptiScanner_GI
                 Directory.CreateDirectory(Path.Join(Database.appDir, "tessdata"));
                 Directory.CreateDirectory(Path.Join(Database.appDir, "images"));
                 Directory.CreateDirectory(Path.Join(Database.appDir, "Scan_Results"));
+                LanguagePack.Initialize(Database.appDir);
+                UiLocalization.Initialize(Database.appDir, LanguagePack.UiLanguageId);
                 Database.GenerateFilters();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
