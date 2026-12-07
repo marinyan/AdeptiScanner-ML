@@ -34,7 +34,8 @@ LanguagePack.Activate(scannerRoot, "en");
 Database.GenerateFilters();
 Check(Database.Pieces.Count == 5 && Database.WeaponNames.Count == 232, "English dictionary regression");
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "GladiatorsFinale" && x.Text == "Gladiator's Finale"), "English set name");
-Check(Database.ArtifactNames.Count == 289 && Database.ArtifactNames.Any(x => x.SetKey == "GladiatorsFinale" && x.SlotKey == "flower" && x.Text == "Gladiator's Nostalgia"), "English artifact piece names");
+Check(Database.ArtifactNames.Count == 299 && Database.ArtifactNames.Any(x => x.SetKey == "GladiatorsFinale" && x.SlotKey == "flower" && x.Text == "Gladiator's Nostalgia"), "English artifact piece names");
+Check(Database.rarityData[4].Sets.Any(x => x.Key == "HeartOfTheFurnace" && x.Text == "Heart of the Furnace"), "Current English set name");
 Check(LanguagePack.Current.Normalize("ＨＰ＋１，２３４．５％") == LanguagePack.Current.Normalize("HP+1,234.5%"), "Unicode and full-width numeric normalization");
 Check(LanguagePack.Current.Normalize("ｶﾀｶﾅ") == LanguagePack.Current.Normalize("カタカナ"), "Half-width katakana normalization");
 Check(LanguagePack.Current.Normalize("HP1O.5%") == LanguagePack.Current.Normalize("HP10.5%"), "Numeric OCR confusion");
@@ -52,6 +53,10 @@ Artifact enInactive = MakeArtifact(0, false, true);
 Check(!enInactive.IsInvalid() && ((JArray)enInactive.toGOODArtifact()["unactivatedSubstats"]).Count == 1, "Unactivated substat retained");
 Artifact enEnhanced = MakeArtifact(20, true, false);
 Check(!enEnhanced.IsInvalid(), "Enhanced artifact roll validation");
+Artifact enCurrent = MakeArtifact(20, true, false);
+enCurrent.set = Database.rarityData[4].Sets.First(x => x.Key == "HeartOfTheFurnace");
+enCurrent.character = Database.Characters.First(x => x.Key == "Odette");
+JObject enCurrentGood = enCurrent.toGOODArtifact();
 Artifact invalid = MakeArtifact(0, false, false);
 invalid.main = Database.rarityData[4].MainStats.First(x => x.StatKey == "atk" && x.Level == 0);
 Check(invalid.IsInvalid(), "Illegal slot-main-stat rejected");
@@ -60,12 +65,20 @@ LanguagePack.Activate(scannerRoot, "ja");
 Database.GenerateFilters();
 UiLocalization.Initialize(scannerRoot, "ja");
 Check(UiLocalization.Current.Controls["btn_OCR"] == "読み取る", "Japanese scanner UI resource");
+Check(UiLocalization.Current.Controls["label_full"] == "詳細ログ", "Japanese detailed-log label");
 Check(UiLocalization.Available(scannerRoot).First(x => x.Id == "en").Controls.Keys.All(UiLocalization.Current.Controls.ContainsKey), "Japanese UI resource coverage");
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "GladiatorsFinale" && x.Text == "剣闘士のフィナーレ"), "Japanese set dictionary");
-Check(Database.ArtifactNames.Count == 289 && Database.ArtifactNames.Any(x => x.SetKey == "GladiatorsFinale" && x.SlotKey == "flower" && x.Text == "剣闘士の未練"), "Japanese artifact piece names");
+Check(Database.ArtifactNames.Count == 299 && Database.ArtifactNames.Any(x => x.SetKey == "GladiatorsFinale" && x.SlotKey == "flower" && x.Text == "剣闘士の未練"), "Japanese artifact piece names");
+Check(Database.rarityData[4].Sets.Any(x => x.Key == "HeartOfTheFurnace" && x.Text == "炉炎溶錬の心"), "Current Japanese set name");
+Check(Database.ArtifactNames.Any(x => x.SetKey == "HeartOfTheFurnace" && x.SlotKey == "flower" && x.Text == "鋳造者の推察"), "Current Japanese artifact name");
+Check(Database.Characters.Any(x => x.Key == "Odette" && x.Text == "オデット 装備済"), "Japanese equipped-character suffix");
 Check(Database.WeaponNames.Any(x => x.Key == "AlleyHunter" && x.Text == "ダークアレイの狩人"), "Japanese weapon dictionary");
 Check(Database.rarityData[4].MainStats.Any(x => x.StatKey == "critRate_" && x.Level == 20 && x.Text.Contains("%")), "Japanese decimal percentage");
 Check(JToken.DeepEquals(enGood, MakeArtifact(0, false, false).toGOODArtifact()), "English and Japanese GOOD equivalence");
+Artifact jaCurrent = MakeArtifact(20, true, false);
+jaCurrent.set = Database.rarityData[4].Sets.First(x => x.Key == "HeartOfTheFurnace");
+jaCurrent.character = Database.Characters.First(x => x.Key == "Odette");
+Check(JToken.DeepEquals(enCurrentGood, jaCurrent.toGOODArtifact()), "Current English and Japanese GOOD equivalence");
 using (var blank = new Bitmap(800, 600))
 {
     using (var graphics = Graphics.FromImage(blank)) graphics.Clear(Color.FromArgb(30, 35, 50));
@@ -158,5 +171,6 @@ if (args.Length > 1)
             astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
         Console.WriteLine("Saved Japanese screenshot recognition: " + (item.IsInvalid() ? "invalid" : "valid"));
         Console.WriteLine($"Fields: piece={item.piece?.StatKey}, main={item.main?.StatKey}, mainLevel={item.main?.Level}, set={item.set?.Key}, subs={item.subs?.Count}, character={item.character?.Key}");
+        if (!item.IsInvalid()) Console.WriteLine("GOOD artifact: " + item.toGOODArtifact().ToString(Newtonsoft.Json.Formatting.None));
     }
 }

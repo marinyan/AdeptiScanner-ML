@@ -5,17 +5,17 @@
     "status": "existing",
     "sourceFallback": true, "rowPageSegMode": 11, "textRowPadding": 3, "minSimilarity": 0.65,
     "decimalSeparator": ".", "groupSeparator": ",",
-    "equippedPrefix": "Equipped: ",
+    "equippedPrefix": "Equipped: ", "equippedSuffix": "",
     "unactivatedSuffix": "(unactivated)",
     "pieces": { "flower": "Flower of Life", "plume": "Plume of Death", "sands": "Sands of Eon", "goblet": "Goblet of Eonothem", "circlet": "Circlet of Logos" }
   },
   "ja": {
-    "displayName": "日本語（実機未検証）",
+    "displayName": "日本語（試験的）",
     "ocrModel": "jpn",
     "status": "experimental",
     "sourceFallback": false, "rowPageSegMode": 7, "textRowPadding": 4, "minSimilarity": 0.7,
     "decimalSeparator": ".", "groupSeparator": ",",
-    "equippedPrefix": "装備中：",
+    "equippedPrefix": "", "equippedSuffix": " 装備済",
     "unactivatedSuffix": "（未開放）",
     "characterOverrides": { "Traveler": "旅人" },
     "pieces": { "flower": "生の花", "plume": "死の羽", "sands": "時の砂", "goblet": "空の杯", "circlet": "理の冠" }

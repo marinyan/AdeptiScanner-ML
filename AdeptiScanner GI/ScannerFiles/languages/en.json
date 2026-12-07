@@ -100,7 +100,9 @@
     "CrimsonWitchOfFlames": "Crimson Witch of Flames",
     "GladiatorsFinale": "Gladiator's Finale",
     "ViridescentVenerer": "Viridescent Venerer",
-    "Thundersoother": "Thundersoother"
+    "Thundersoother": "Thundersoother",
+    "HeartOfTheFurnace": "Heart of the Furnace",
+    "ScarletProof": "Scarlet Proof"
   },
   "artifactNames": {
     "Lavawalker:sands": "Lavawalker's Torment",
@@ -391,7 +393,17 @@
     "FragmentOfHarmonicWhimsy:circlet": "Whimsical Dance of the Withered",
     "ThunderingFury:sands": "Hourglass of Thunder",
     "WanderersTroupe:flower": "Troupe's Dawnlight",
-    "ObsidianCodex:flower": "Reckoning of the Xenogenic"
+    "ObsidianCodex:flower": "Reckoning of the Xenogenic",
+    "HeartOfTheFurnace:flower": "Foundryman's Conjecture",
+    "HeartOfTheFurnace:plume": "Foundryman's Observation",
+    "HeartOfTheFurnace:sands": "Foundryman's Calculus",
+    "HeartOfTheFurnace:goblet": "Foundryman's Magnanimity",
+    "HeartOfTheFurnace:circlet": "Foundryman's Legacy",
+    "ScarletProof:flower": "Honor to Your Devotion",
+    "ScarletProof:plume": "Glory to Your Legacy",
+    "ScarletProof:sands": "Time Gifted Unto You",
+    "ScarletProof:goblet": "Chalice of Your Blood and Sorrow",
+    "ScarletProof:circlet": "Testament to Your Faith"
   },
   "characters": {
     "Freminet": "Freminet",
@@ -509,7 +521,8 @@
     "Xiangling": "Xiangling",
     "KamisatoAyato": "Kamisato Ayato",
     "Dahlia": "Dahlia",
-    "Zhongli": "Zhongli"
+    "Zhongli": "Zhongli",
+    "Odette": "Odette"
   },
   "weapons": {
     "SacrificialSword": "Sacrificial Sword",
@@ -745,5 +758,6 @@
     "BalladOfTheBoundlessBlue": "Ballad of the Boundless Blue",
     "BeginnersProtector": "Beginner's Protector"
   },
-  "ocrReplacements": {}
+  "ocrReplacements": {},
+  "equippedSuffix": ""
 }

@@ -16,7 +16,7 @@ foreach ($id in $config.Keys) {
     if (!$useSourceNames -and !(Test-Path -LiteralPath $localeRoot)) { throw "Missing GO locale: $id" }
     $pack = [ordered]@{
         id = $id; displayName = $meta.displayName; ocrModel = $meta.ocrModel
-        status = $meta.status; equippedPrefix = $meta.equippedPrefix
+        status = $meta.status; equippedPrefix = $meta.equippedPrefix; equippedSuffix = $meta.equippedSuffix
         sourceFallback = $meta.sourceFallback; rowPageSegMode = $meta.rowPageSegMode
         textRowPadding = $meta.textRowPadding; minSimilarity = $meta.minSimilarity
         decimalSeparator = $meta.decimalSeparator; groupSeparator = $meta.groupSeparator

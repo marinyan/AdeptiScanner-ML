@@ -1,9 +1,9 @@
 {
   "id": "ja",
-  "displayName": "日本語（実機未検証）",
+  "displayName": "日本語（試験的）",
   "ocrModel": "jpn",
   "status": "experimental",
-  "equippedPrefix": "装備中：",
+  "equippedPrefix": "",
   "sourceFallback": false,
   "rowPageSegMode": 7,
   "textRowPadding": 4,
@@ -100,7 +100,9 @@
     "CrimsonWitchOfFlames": "燃え盛る炎の魔女",
     "GladiatorsFinale": "剣闘士のフィナーレ",
     "ViridescentVenerer": "翠緑の影",
-    "Thundersoother": "雷を鎮める尊者"
+    "Thundersoother": "雷を鎮める尊者",
+    "HeartOfTheFurnace": "炉炎溶錬の心",
+    "ScarletProof": "紅血の証"
   },
   "artifactNames": {
     "Lavawalker:sands": "火渡りの苦しみ",
@@ -391,7 +393,17 @@
     "FragmentOfHarmonicWhimsy:circlet": "異想が枯れ落ちる円舞",
     "ThunderingFury:sands": "雷霆の時計",
     "WanderersTroupe:flower": "楽団の朝の光",
-    "ObsidianCodex:flower": "異種の期待"
+    "ObsidianCodex:flower": "異種の期待",
+    "HeartOfTheFurnace:flower": "鋳造者の推察",
+    "HeartOfTheFurnace:plume": "鋳造者の観測",
+    "HeartOfTheFurnace:sands": "鋳造者の計算",
+    "HeartOfTheFurnace:goblet": "鋳造者の寛容",
+    "HeartOfTheFurnace:circlet": "鋳造者の遺志",
+    "ScarletProof:flower": "献身に感謝を",
+    "ScarletProof:plume": "功績に栄光を",
+    "ScarletProof:sands": "歳月の贈呈を",
+    "ScarletProof:goblet": "聖杯に血涙を",
+    "ScarletProof:circlet": "信仰に追悼を"
   },
   "characters": {
     "Freminet": "フレミネ",
@@ -509,7 +521,8 @@
     "Xiangling": "香菱",
     "KamisatoAyato": "神里綾人",
     "Dahlia": "ダリア",
-    "Zhongli": "鍾離"
+    "Zhongli": "鍾離",
+    "Odette": "オデット"
   },
   "weapons": {
     "SacrificialSword": "祭礼の剣",
@@ -745,5 +758,6 @@
     "BalladOfTheBoundlessBlue": "果てなき紺碧の唄",
     "BeginnersProtector": "新米の長槍"
   },
-  "ocrReplacements": {}
+  "ocrReplacements": {},
+  "equippedSuffix": " 装備済"
 }

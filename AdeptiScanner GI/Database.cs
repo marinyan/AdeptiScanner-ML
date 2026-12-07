@@ -327,7 +327,7 @@ namespace AdeptiScanner_GI
                     string statKey = statNameTup.Value.ToObject<string>();
                     string name = LanguagePack.Current.Name(LanguagePack.Current.Characters, statKey, statName);
                     if (name == null) continue;
-                    string text = LanguagePack.Current.EquippedPrefix + name;
+                    string text = LanguagePack.Current.EquippedPrefix + name + LanguagePack.Current.EquippedSuffix;
                     Characters.Add(new CharacterNameData(text, statKey));
                     //Console.WriteLine(text);
                 }
@@ -502,7 +502,7 @@ namespace AdeptiScanner_GI
                 if (Characters[i].Key == GOODName)
                 {
                     Characters.RemoveAt(i);
-                    Characters.Insert(i, new CharacterNameData(LanguagePack.Current.EquippedPrefix + displayName, GOODName));
+                    Characters.Insert(i, new CharacterNameData(LanguagePack.Current.EquippedPrefix + displayName + LanguagePack.Current.EquippedSuffix, GOODName));
                     break;
                 }
             }

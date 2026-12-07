@@ -24,6 +24,7 @@ namespace AdeptiScanner_GI
         public string DecimalSeparator { get; set; } = ".";
         public string GroupSeparator { get; set; } = ",";
         public string EquippedPrefix { get; set; } = "";
+        public string EquippedSuffix { get; set; } = "";
         public string UnactivatedSuffix { get; set; } = "";
         public Dictionary<string, string> Pieces { get; set; } = new();
         public Dictionary<string, string> Stats { get; set; } = new();
