@@ -345,7 +345,7 @@ namespace AdeptiScanner_GI
                         if (weaponMode)
                         {
                             filtered = ImageProcessing.getWeaponImg(filtered, area, out int[] rows, saveImages, out bool locked, out Rectangle nameArea, out Rectangle statArea, out Rectangle refinementArea, out Rectangle charArea);
-                            Weapon weapon = ImageProcessing.getWeapon(filtered, rows, saveImages, threadEngines[threadIndex], locked, nameArea, statArea, refinementArea, charArea);
+                            Weapon weapon = ImageProcessing.getWeapon(filtered, rows, saveImages, threadEngines[threadIndex], locked, nameArea, statArea, refinementArea, charArea, img);
 
                             if (weapon.IsInvalid())
                             {
@@ -729,15 +729,29 @@ namespace AdeptiScanner_GI
             {
                 Stopwatch runtime = new Stopwatch();
                 runtime.Start();
-                System.Security.Cryptography.SHA1 sha1 = System.Security.Cryptography.SHA1.Create();
                 bool running = true;
                 bool firstRun = true;
                 int firstY = 0;
-                int firstRows = 0;
                 int nextThread = 0;
                 Rectangle gridArea = new Rectangle(savedGameArea.X, savedGameArea.Y, savedArtifactArea.X - savedGameArea.X, savedGameArea.Height);
                 Point gridOffset = new Point(gridArea.X, gridArea.Y);
-                List<string> foundWeapon = new List<string>();
+                WeaponScanProgress progress = new WeaponScanProgress();
+
+                List<Point> CaptureGridLocations()
+                {
+                    for (int attempt = 0; attempt < 3; attempt++)
+                    {
+                        using Bitmap gridImage = ImageProcessing.CaptureScreenshot(saveImages, gridArea, true);
+                        List<Point> points = ImageProcessing.equalizeGrid(
+                            ImageProcessing.getArtifactGrid(gridImage, saveImages, gridOffset),
+                            gridArea.Height / 20, gridArea.Width / 20);
+                        if (points.Count > 0)
+                            return points;
+                        if (attempt < 2)
+                            System.Threading.Thread.Sleep(200);
+                    }
+                    return new List<Point>();
+                }
 
 
                 GameVisibilityHandler.bringGameToFront();
@@ -752,9 +766,7 @@ namespace AdeptiScanner_GI
                 while (running)
                 {
                     //load current grid/scroll location
-                    Bitmap img = ImageProcessing.CaptureScreenshot(saveImages, gridArea, true);
-                    List<Point> weaponLocations = ImageProcessing.getArtifactGrid(img, saveImages, gridOffset);
-                    weaponLocations = ImageProcessing.equalizeGrid(weaponLocations, gridArea.Height / 20, gridArea.Width / 20);
+                    List<Point> weaponLocations = CaptureGridLocations();
 
                     if (weaponLocations.Count == 0)
                     {
@@ -775,7 +787,6 @@ namespace AdeptiScanner_GI
                     if (firstRun)
                     {
                         firstY = startTop;
-                        firstRows = rows;
                     }
 
                     if (rows >= 1)
@@ -805,9 +816,7 @@ namespace AdeptiScanner_GI
                         System.Threading.Thread.Sleep(scrollTestWait);
                         sim.Mouse.VerticalScroll(-1);
                         System.Threading.Thread.Sleep(scrollTestWait);
-                        img = ImageProcessing.CaptureScreenshot(saveImages, gridArea, true);
-                        weaponLocations = ImageProcessing.getArtifactGrid(img, saveImages, gridOffset);
-                        weaponLocations = ImageProcessing.equalizeGrid(weaponLocations, gridArea.Height / 20, gridArea.Width / 20);
+                        weaponLocations = CaptureGridLocations();
 
                         if (weaponLocations.Count == 0)
                         {
@@ -820,40 +829,45 @@ namespace AdeptiScanner_GI
                             scrollsNeeded = distToScroll / distPerScroll;
                         }
 
-                        if (scrollsNeeded <= 0 || distPerScroll == 0 || rows < Math.Max(firstRows - 1, 0))
-                        {
-                            running = false;
-                        }
-
                         while (scrollsNeeded > 0)
                         {
                             sim.Mouse.VerticalScroll(-1);
                             scrollsNeeded--;
                         }
                         System.Threading.Thread.Sleep(scrollSleepWait);
-                        img = ImageProcessing.CaptureScreenshot(saveImages, gridArea, true);
-                        weaponLocations = ImageProcessing.getArtifactGrid(img, saveImages, gridOffset);
-                        weaponLocations = ImageProcessing.equalizeGrid(weaponLocations, gridArea.Height / 20, gridArea.Width / 20);
+                        weaponLocations = CaptureGridLocations();
+                        if (weaponLocations.Count == 0)
+                        {
+                            AppendStatusText("Weapon grid not found after page scroll; stopping" + Environment.NewLine, false);
+                            break;
+                        }
                     }
 
 
                     firstRun = false;
 
-                    //select and OCR each artifact in list
-                    bool repeat = false;
-                    bool hasNonDupes = false;
-                    for (int i = 0; i < weaponLocations.Count;)
+                    // Collect an ordered page before deciding which leading
+                    // items overlap the preceding page. This keeps distinct
+                    // but visually identical weapons on one page.
+                    var pageCaptures = new List<(string Fingerprint, Bitmap Image)>();
+                    void DiscardPage()
                     {
-                        Point p = weaponLocations[i];
+                        foreach (var capture in pageCaptures)
+                            capture.Image.Dispose();
+                    }
+                    foreach (Point p in weaponLocations)
+                    {
                         while (pauseAuto)
                         {
                             if (hardCancelAuto)
                             {
+                                DiscardPage();
                                 goto hard_cancel_pos;
                             }
 
                             if (softCancelAuto)
                             {
+                                DiscardPage();
                                 running = false;
                                 pauseAuto = false;
                                 goto soft_cancel_pos;
@@ -864,50 +878,36 @@ namespace AdeptiScanner_GI
                         System.Threading.Thread.Sleep(clickSleepWait);
 
                         Bitmap weaponSC = ImageProcessing.CaptureScreenshot(saveImages, savedArtifactArea, true);
-
-                        //check if weapon already found using hash of pixels, without the right edge due to lock/unlock animation
-                        Bitmap withoutLock = new Bitmap(weaponSC.Width * 3 / 4, weaponSC.Height);
-                        using (Graphics g = Graphics.FromImage(withoutLock))
+                        string fingerprint = WeaponScanProgress.Fingerprint(weaponSC);
+                        if (pageCaptures.Count > 0 && pageCaptures[^1].Fingerprint == fingerprint)
                         {
-                            g.DrawImage(weaponSC, 0, 0, new Rectangle(0, 0, weaponSC.Width * 3 / 4, weaponSC.Height), GraphicsUnit.Pixel);
+                            // A slow selection can leave the previous weapon on
+                            // screen. Recheck once; equal copies still remain
+                            // separate positions in the ordered page.
+                            System.Threading.Thread.Sleep(recheckSleepWait);
+                            weaponSC.Dispose();
+                            weaponSC = ImageProcessing.CaptureScreenshot(saveImages, savedArtifactArea, true);
+                            fingerprint = WeaponScanProgress.Fingerprint(weaponSC);
                         }
-                        BitmapData imgData = withoutLock.LockBits(new Rectangle(0, 0, withoutLock.Width, withoutLock.Height), ImageLockMode.ReadWrite, withoutLock.PixelFormat);
-                        int numBytes = Math.Abs(imgData.Stride) * imgData.Height;
-                        byte[] imgBytes = new byte[numBytes];
-                        Marshal.Copy(imgData.Scan0, imgBytes, 0, numBytes);
-                        //int PixelSize = 4; //ARGB, reverse order
-                        withoutLock.UnlockBits(imgData);
-                        //https://stackoverflow.com/a/800469 with some liberty
-                        string hash = string.Concat(sha1.ComputeHash(imgBytes).Select(x => x.ToString("X2")));
-
-                        if (foundWeapon.Contains(hash))
-                        {
-                            if (!repeat)
-                            {
-                                repeat = true;
-                                System.Threading.Thread.Sleep(recheckSleepWait);
-                                continue;
-                            }
-
-                        }
-                        else
-                        {
-                            hasNonDupes = true;
-                        }
-                        foundWeapon.Add(hash);
-
-                        //queue up processing of artifact
-                        threadQueues[nextThread].Enqueue(weaponSC);
-                        nextThread = (nextThread + 1) % ThreadCount;
-
-                        i++;
-                        repeat = false;
+                        pageCaptures.Add((fingerprint, weaponSC));
                     }
 
-
-                    if (!hasNonDupes)
+                    int overlap = progress.RecordPage(pageCaptures.Select(x => x.Fingerprint).ToList());
+                    for (int i = 0; i < pageCaptures.Count; i++)
                     {
-                        AppendStatusText("Screen has only duplicate weapons, stopping" + Environment.NewLine, false);
+                        if (i < overlap)
+                            pageCaptures[i].Image.Dispose();
+                        else
+                        {
+                            threadQueues[nextThread].Enqueue(pageCaptures[i].Image);
+                            nextThread = (nextThread + 1) % ThreadCount;
+                        }
+                    }
+
+                    if (progress.ShouldStop)
+                    {
+                        AppendStatusText("Two screens contained no new weapons; stopping after "
+                            + progress.CapturedCount + " captured items" + Environment.NewLine, false);
                         running = false;
                     }
 
@@ -963,7 +963,7 @@ namespace AdeptiScanner_GI
                     string timestamp = DateTime.UtcNow.ToString("yyyy-MM-dd HH-mm-ssff");
                     filtered.Save(Path.Join(Database.appDir, "images", "GenshinArtifactImg_" + timestamp + ".png"));
                     filtered = ImageProcessing.getWeaponImg(filtered, area, out int[] rows, saveImages, out bool locked, out Rectangle nameArea, out Rectangle statArea, out Rectangle refinementArea, out Rectangle charArea);
-                    Weapon item = ImageProcessing.getWeapon(filtered, rows, saveImages, tessEngine, locked, nameArea, statArea, refinementArea, charArea);
+                    Weapon item = ImageProcessing.getWeapon(filtered, rows, saveImages, tessEngine, locked, nameArea, statArea, refinementArea, charArea, img);
                     AppendStatusText(item.ToString() + Environment.NewLine, false);
                 }
 
@@ -1191,8 +1191,9 @@ namespace AdeptiScanner_GI
             if (checkbox_weaponMode.Checked)
             {
 
+                using Bitmap originalWeaponArea = img_Raw.Clone(readArea, img_Raw.PixelFormat);
                 img_Filtered = ImageProcessing.getWeaponImg(img_Filtered, readArea, out filtered_rows, saveImages, out bool locked, out Rectangle nameArea, out Rectangle statArea, out Rectangle refinementArea, out Rectangle charArea);
-                Weapon weapon = ImageProcessing.getWeapon(img_Filtered, filtered_rows, saveImages, tessEngine, locked, nameArea, statArea, refinementArea, charArea);
+                Weapon weapon = ImageProcessing.getWeapon(img_Filtered, filtered_rows, saveImages, tessEngine, locked, nameArea, statArea, refinementArea, charArea, originalWeaponArea);
                 if (weapon.IsInvalid())
                 {
                     displayInventoryItem(weapon);

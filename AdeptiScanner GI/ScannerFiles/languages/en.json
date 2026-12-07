@@ -757,8 +757,30 @@
     "FruitOfFulfillment": "Fruit of Fulfillment",
     "TheFlute": "The Flute",
     "BalladOfTheBoundlessBlue": "Ballad of the Boundless Blue",
-    "BeginnersProtector": "Beginner's Protector"
+    "BeginnersProtector": "Beginner's Protector",
+    "BreezeborneRefrain": "Breezeborne Refrain",
+    "CovenantOfFrostAndSnow": "Covenant of Frost and Snow",
+    "JadeVista": "Jade Vista",
+    "ClashOfKings": "Clash of Kings",
+    "EchoesOfTheHeart": "Echoes of the Heart",
+    "HymnOfTheMaelstrom": "Hymn of the Maelstrom",
+    "StarsealedEdict": "Starsealed Edict",
+    "WintersHeavyHeart": "Winter's Heavy Heart",
+    "ATeaspoonOfTranscendence": "A Teaspoon of Transcendence",
+    "BladeOfAtonement": "Blade of Atonement",
+    "ForgedByTheGoldenMelody": "Forged by the Golden Melody",
+    "DisasterAndRemorse": "Disaster and Remorse",
+    "Frostbreath": "Frostbreath",
+    "SongOfTheVigil": "Song of the Vigil",
+    "BeyondTheChrysalis": "Beyond the Chrysalis",
+    "Emberwell": "Emberwell",
+    "ExaiphanesBlade": "Exaiphanes Blade",
+    "HereticsMoltenBlade": "Heretic's Molten Blade",
+    "NewBough": "New Bough",
+    "SilverLight": "Silver Light",
+    "WhitelakeFrostfeather": "Whitelake Frostfeather"
   },
   "ocrReplacements": {},
-  "equippedSuffix": ""
+  "equippedSuffix": "",
+  "weaponAliases": {}
 }

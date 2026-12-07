@@ -91,9 +91,10 @@ namespace AdeptiScanner_GI
 
         public bool IsInvalid()
         {
-            return level == null || name == null || level.Value.Level > 90
+            return level == null || name == null || level.Value.Level < 1 || level.Value.Level > 90
+                || level.Value.Ascension < 0 || level.Value.Ascension > 6
                 || (name.Value.Rarity < 3 && level.Value.Level > 70)
-                || (name.Value.Rarity >= 3 && refinement == null);
+                || (name.Value.Rarity >= 3 && (refinement == null || refinement < 1 || refinement > 5));
         }
     }
 }

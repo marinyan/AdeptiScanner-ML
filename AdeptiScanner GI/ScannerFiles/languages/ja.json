@@ -8,7 +8,11 @@
   "rowPageSegMode": 7,
   "textRowPadding": 4,
   "retrySubstatsOnOriginalImage": true,
-  "mainStatLabelThresholds": [120, 135, 140],
+  "mainStatLabelThresholds": [
+    120,
+    135,
+    140
+  ],
   "mainStatLabelStartRatio": 0.035,
   "mainStatLabelWidthRatio": 0.39,
   "minSimilarity": 0.7,
@@ -761,7 +765,28 @@
     "FruitOfFulfillment": "満悦の実",
     "TheFlute": "笛の剣",
     "BalladOfTheBoundlessBlue": "果てなき紺碧の唄",
-    "BeginnersProtector": "新米の長槍"
+    "BeginnersProtector": "新米の長槍",
+    "BreezeborneRefrain": "風に遊ぶ弦",
+    "CovenantOfFrostAndSnow": "霜雪の契",
+    "JadeVista": "千鈞懸黎",
+    "ClashOfKings": "諸王の対局",
+    "EchoesOfTheHeart": "胸中の谺",
+    "HymnOfTheMaelstrom": "旋流の讃美歌",
+    "StarsealedEdict": "秘星の聖典",
+    "WintersHeavyHeart": "雪に沈む心",
+    "ATeaspoonOfTranscendence": "超越の鍵",
+    "BladeOfAtonement": "救済の剣",
+    "ForgedByTheGoldenMelody": "シンフォニーの鋳影",
+    "DisasterAndRemorse": "災憾",
+    "Frostbreath": "氷の吐息",
+    "SongOfTheVigil": "遠望の歌",
+    "BeyondTheChrysalis": "蝶の羽化",
+    "Emberwell": "導炎の源",
+    "ExaiphanesBlade": "星鋒の剣",
+    "HereticsMoltenBlade": "異端を狩る熔刃",
+    "NewBough": "新たなる枝",
+    "SilverLight": "銀灯",
+    "WhitelakeFrostfeather": "白銀の湖を舞う翼"
   },
   "ocrReplacements": {
     "理の守": "理の冠",
@@ -799,5 +824,27 @@
     "灰域の部に立つ甘在の絵当": "灰燼の都に立つ英雄の絵巻",
     "多癌の森で内かれる夜": "残響の森で囁かれる夜話"
   },
-  "equippedSuffix": " 装備済"
+  "equippedSuffix": " 装備済",
+  "weaponAliases": {
+    "天空の要": "SkywardHarp",
+    "黒骨": "AthameArtis",
+    "鳥崩の孤灯": "BlackmarrowLantern",
+    "差超": "Azurelight",
+    "天空の人": "SkywardPride",
+    "船涯剣": "TheDockhandsAssistant",
+    "T「スーパバーアルティメット吾王魔剣」": "UltimateOverlordsMegaMagicSword",
+    "下中滅能": "DragonsBane",
+    "金拍・試作": "PrototypeAmber",
+    "時能の合": "SerpentSpine",
+    "狼引": "WolfFang",
+    "問沢": "EndOfTheLine",
+    "古税の葉": "SacrificialJade",
+    "築実": "Cloudforged",
+    "四辰": "DawningFrost",
+    "雨坊": "Rainslasher",
+    "白灯給": "WhiteTassel",
+    "黒林槍": "BlackTassel",
+    "冷丸": "CoolSteel",
+    "実りの多錠": "FruitfulHook"
+  }
 }

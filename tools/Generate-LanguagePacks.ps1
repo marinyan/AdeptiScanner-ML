@@ -27,6 +27,7 @@ foreach ($id in $config.Keys) {
         unactivatedSuffix = $meta.unactivatedSuffix; pieces = $meta.pieces
         stats = @{}; sets = @{}; artifactNames = @{}; characters = @{}; weapons = @{}
         ocrReplacements = $meta.ocrReplacements ?? @{}
+        weaponAliases = $meta.weaponAliases ?? @{}
     }
     if (!$useSourceNames) {
         $statLabels = Get-Content (Join-Path $localeRoot 'statKey_gen.json') -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable

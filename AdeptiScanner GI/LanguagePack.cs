@@ -36,6 +36,7 @@ namespace AdeptiScanner_GI
         public Dictionary<string, string> ArtifactNames { get; set; } = new();
         public Dictionary<string, string> Characters { get; set; } = new();
         public Dictionary<string, string> Weapons { get; set; } = new();
+        public Dictionary<string, string> WeaponAliases { get; set; } = new();
         public Dictionary<string, string> OcrReplacements { get; set; } = new();
 
         public static LanguagePack Current { get; private set; }
@@ -99,6 +100,15 @@ namespace AdeptiScanner_GI
             return length > 0 && distance < maxExclusive && 1.0 - (double)distance / length >= MinSimilarity;
         }
 
+        public string WeaponAlias(string raw)
+        {
+            string normalized = Normalize(raw);
+            foreach (var alias in WeaponAliases)
+                if (Normalize(alias.Key) == normalized)
+                    return alias.Value;
+            return null;
+        }
+
         public string FormatNumber(double value, int decimals)
         {
             var format = (NumberFormatInfo)CultureInfo.InvariantCulture.NumberFormat.Clone();
@@ -118,7 +128,7 @@ namespace AdeptiScanner_GI
             if (!string.IsNullOrEmpty(GroupSeparator)) value = value.Replace(GroupSeparator, "");
             if (DecimalSeparator != ".") value = value.Replace(DecimalSeparator, ".");
             value = Regex.Replace(value, @"%+", "%");
-            return Regex.Replace(value, @"[+: ・•]", "");
+            return Regex.Replace(value, @"[+: ・•·]", "");
         }
 
         public override string ToString() => DisplayName;

@@ -8,9 +8,11 @@ The upstream download link in the original instructions below is for AdeptiScann
 
 The **Advanced** tab has independent **Game language** and **Scanner language** selectors. Choose the language shown in Genshin under Game language; changing either selector saves the setting and restarts the scanner. Existing `settings.json` files without these fields default to English for both. Japanese is labelled **experimental** until a screenshot test corpus and in-game run are completed. Only English and Japanese packs are included. Other languages are not shown as supported.
 
-The Japanese pack includes translated names for the 63 artifact sets, 299 individual artifact pieces, 118 characters and 232 weapons in the bundled `ArtifactInfo.json`, plus stat and slot labels. It uses Tesseract's Japanese model. GOOD keys stay language independent. A scan that cannot confidently identify an item is rejected instead of being exported with a guessed key.
+The Japanese pack includes translated names for the 63 artifact sets, 299 individual artifact pieces, 118 characters and 253 weapons in the bundled `ArtifactInfo.json`, plus stat and slot labels. It uses Tesseract's Japanese model. GOOD keys stay language independent. A scan that cannot confidently identify an item is rejected instead of being exported with a guessed key.
 
 Fullscreen and borderless capture use the artifact details panel as an anchor when no Windows title bar is present. The details panel must be visible when you press **Capture**. Earlier Japanese inventory scans exposed OCR misses and an automatic traversal that could stop at 2,343 items on an overlapping screen. After correcting the Japanese pack and continuing across overlapping screens, a fresh live run exported all 2,678 artifacts with zero saved OCR failures and no exact duplicate GOOD records. The set, slot, level, main stat and combined substat values match the earlier complete inventory when equipment, lock and unactivated status are ignored. Individual visual confirmation of every item and tests at other resolutions remain pending, so Japanese remains experimental. Do not move the mouse during automatic scanning. Results accumulate across scans in one scanner session; restart the scanner before repeating a full inventory scan to avoid duplicate export rows. Review the GOOD count and rejected crops before importing an inventory export.
+
+A later weapon scan on an inventory showing **173/2000** exported 166 weapons and saved 82 rejected crops. Offline replay identified 76 actual weapon crops and six enhancement materials. After updating the weapon data and OCR rules, all 76 weapon crops read as legal GOOD weapons; the six materials remain rejected. The old scan revisited weapons, so its 166 rows cannot be treated as a complete, deduplicated inventory. Weapon traversal now compares ordered page overlaps using a stable text-area fingerprint. A fresh full weapon scan with this change has not yet been verified against the game's 173-item count. Restart the scanner before that run, then compare the weapon count and inspect rejected crops before importing.
 
 For analysis, enable **Save OCR diagnostics** in Advanced. Cropped OCR rows and `ocr.jsonl` are written locally to `ScannerFiles/diagnostics`; the scanner does not upload these files. You can replay a saved screenshot without starting Genshin: hold **Shift** while pressing **Read Stats**, select a screenshot, and inspect the result. This path uses the current Game language setting. See [multilingual development and validation](docs/MULTILANGUAGE.md) for known limitations, tests, adding packs and release builds.
 
@@ -21,6 +23,7 @@ For analysis, enable **Save OCR diagnostics** in Advanced. Cropped OCR rows and 
 3. 誤認識時は「OCR 診断を保存」を有効にし、`ScannerFiles/diagnostics` の対象行画像とログを確認してください。保存済み画像は Shift +「読み取る」で再読み取りできます。
 4. GOOD 出力のキー、レベル、サブステータス、装備先、ロック状態をゲーム画面と照合してください。未検証の実機精度については [検証項目](docs/MULTILANGUAGE.md#actual-game-validation) を参照してください。
 5. 同じ起動中に複数回読み取ると結果が蓄積します。全件スキャンをやり直す前にはスキャナーを再起動し、重複したGOODの出力を避けてください。
+6. 武器の全件スキャンは未検証です。再起動後に武器タブの所持数と GOOD の武器件数を照合し、不一致なら出力を取り込まず保存画像を確認してください。
 OCR-based inventory scanner for Genshin Impact, with both a manual and automatic mode.
 
 ### _Please read instructions below before using. Download link for the latest version can be found [here](https://github.com/D1firehail/AdeptiScanner-GI/releases)_
@@ -45,7 +48,7 @@ AdeptiScanner requires some tools produced by Microsoft to work, they're commonl
 ## Weapon Mode
 - Weapon mode is used the same way as regular (Artifact) mode
 - Sorting your weapon list by level is recommended, to avoid missing low-rarity weapons you actually care about
-- When using Auto functionality in weapon mode, the scan will stop when ***all*** weapons on a page are identical to an already scanned one, as opposed to when ***one*** is for artifact mode
+- Weapon auto scan skips an ordered overlap between adjacent pages and stops after two consecutive screens with no new weapons. Check the GOOD weapon count against the in-game inventory count; enhancement materials shown after weapons are intentionally rejected.
 
 ## Character import via enka.network
 1. (optional) Scan your artifacts and/or weapons

@@ -1350,7 +1350,7 @@ namespace AdeptiScanner_GI
             return foundArtifact;
         }
 
-        public static Weapon getWeapon(Bitmap img, int[] rows, bool saveImages, TesseractEngine tessEngine, bool locked, Rectangle nameArea, Rectangle statArea, Rectangle refinementArea, Rectangle charArea)
+        public static Weapon getWeapon(Bitmap img, int[] rows, bool saveImages, TesseractEngine tessEngine, bool locked, Rectangle nameArea, Rectangle statArea, Rectangle refinementArea, Rectangle charArea, Bitmap originalImage = null)
         {
             //get all potential text rows
             List<Tuple<int, int>> textRows = new List<Tuple<int, int>>();
@@ -1372,12 +1372,26 @@ namespace AdeptiScanner_GI
             foundWeapon.locked = locked;
             i = 0;
 
+            WeaponNameData? MatchWeaponName(string raw)
+            {
+                string closest = Database.FindClosestMatch(raw, Database.WeaponNames,
+                    out WeaponNameData? match, out int distance);
+                if (match.HasValue && LanguagePack.Current.AcceptMatch(raw, closest, distance, 3))
+                    return match;
+                string aliasKey = LanguagePack.Current.WeaponAlias(raw);
+                if (aliasKey != null)
+                    foreach (WeaponNameData weapon in Database.WeaponNames)
+                        if (weapon.Key == aliasKey)
+                            return weapon;
+                return null;
+            }
+
             //Name
             while (i < textRows.Count && textRows[i].Item2 <= nameArea.Top)
                 i++;
 
             var prevRaw = string.Empty;
-            for (; i < textRows.Count && textRows[i].Item2 > nameArea.Top; i++)
+            for (; i < textRows.Count && textRows[i].Item1 < nameArea.Bottom; i++)
             {
                 string result = OCRRow(img, textRows[i].Item1, textRows[i].Item2, Database.WeaponNames, out WeaponNameData? bestMatch, out int dist, out string rawText, prevRaw, saveImages, tessEngine);
                 if (bestMatch.HasValue && LanguagePack.Current.AcceptMatch(rawText, result, dist, 3))
@@ -1386,7 +1400,43 @@ namespace AdeptiScanner_GI
                     i++;
                     break;
                 }
+                WeaponNameData? alias = MatchWeaponName(rawText);
+                if (alias.HasValue)
+                {
+                    foundWeapon.name = alias.Value;
+                    i++;
+                    break;
+                }
                 prevRaw = rawText;
+            }
+
+            // Japanese game fonts can turn a short weapon name into an ambiguous
+            // match after the color filter. Retry the original name strip, then
+            // require the same unique dictionary and similarity checks.
+            if (foundWeapon.name == null && originalImage != null && nameArea.Height > 0)
+            {
+                int top = Math.Max(0, nameArea.Top - 5);
+                foreach (int margin in new[] { 0, 5 })
+                {
+                    Rectangle source = new Rectangle(margin, top, originalImage.Width - margin * 2,
+                        Math.Min(originalImage.Height - top, nameArea.Height + 10));
+                    if (source.Width <= 0 || source.Height <= 0)
+                        continue;
+                    using Bitmap strip = originalImage.Clone(source, originalImage.PixelFormat);
+                    using Bitmap enlarged = new Bitmap(strip, new Size(strip.Width * 2, strip.Height * 2));
+                    enlarged.SetResolution(96, 96);
+                    using var page = tessEngine.Process(enlarged, PageSegMode.SingleLine);
+                    string rawName = Regex.Replace(page.GetText().Trim(), @"^\P{L}+|\P{L}+$", "");
+                    WeaponNameData? bestMatch = MatchWeaponName(rawName);
+                    if (bestMatch.HasValue)
+                    {
+                        foundWeapon.name = bestMatch.Value;
+                        i = 0;
+                        while (i < textRows.Count && textRows[i].Item1 < nameArea.Bottom)
+                            i++;
+                        break;
+                    }
+                }
             }
 
             if (foundWeapon.name != null)

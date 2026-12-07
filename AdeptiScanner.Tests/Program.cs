@@ -32,12 +32,18 @@ string scannerRoot = Path.GetFullPath(args.Length > 0 ? args[0] : "AdeptiScanner
 Database.appDir = scannerRoot;
 LanguagePack.Activate(scannerRoot, "en");
 Database.GenerateFilters();
-Check(Database.Pieces.Count == 5 && Database.WeaponNames.Count == 232, "English dictionary regression");
+Check(Database.Pieces.Count == 5 && Database.WeaponNames.Count == 253, "English dictionary regression");
+Check(Database.WeaponNames.Any(x => x.Key == "ExaiphanesBlade" && x.Text == "Exaiphanes Blade") &&
+    Database.WeaponLevels.Any(x => x.Key.Key == "ExaiphanesBlade" &&
+        x.Value.Any(level => level.Level == 90 && level.BaseAtk == "608")),
+    "Current weapon data and legal level");
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "GladiatorsFinale" && x.Text == "Gladiator's Finale"), "English set name");
 Check(Database.ArtifactNames.Count == 299 && Database.ArtifactNames.Any(x => x.SetKey == "GladiatorsFinale" && x.SlotKey == "flower" && x.Text == "Gladiator's Nostalgia"), "English artifact piece names");
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "HeartOfTheFurnace" && x.Text == "Heart of the Furnace"), "Current English set name");
 Check(LanguagePack.Current.Normalize("ＨＰ＋１，２３４．５％") == LanguagePack.Current.Normalize("HP+1,234.5%"), "Unicode and full-width numeric normalization");
 Check(LanguagePack.Current.Normalize("ｶﾀｶﾅ") == LanguagePack.Current.Normalize("カタカナ"), "Half-width katakana normalization");
+Check(LanguagePack.Current.Normalize("金珀・試作") == LanguagePack.Current.Normalize("金珀·試作"),
+    "Japanese weapon middle-dot normalization");
 Check(LanguagePack.Current.Normalize("HP1O.5%") == LanguagePack.Current.Normalize("HP10.5%"), "Numeric OCR confusion");
 Check(LanguagePack.Current.Normalize("HP12.3%") != LanguagePack.Current.Normalize("HP123%"), "Decimal point is significant");
 var ambiguous = new List<SimpleParsable> { new("ABC"), new("ABD") };
@@ -56,9 +62,28 @@ Check(!scanProgress.TryRecord("B") && !scanProgress.EndPage(),
 scanProgress.BeginPage();
 Check(!scanProgress.TryRecord("C") && scanProgress.EndPage() && scanProgress.SeenCount == 3,
     "Repeated unchanged screens stop traversal");
+var weaponProgress = new WeaponScanProgress();
+Check(weaponProgress.RecordPage(new[] { "A", "B", "B", "C" }) == 0 && weaponProgress.CapturedCount == 4,
+    "Identical weapons within one page remain distinct");
+Check(weaponProgress.RecordPage(new[] { "B", "C", "D", "E" }) == 2 && weaponProgress.CapturedCount == 6,
+    "Weapon page overlap does not duplicate captured items");
+Check(weaponProgress.RecordPage(new[] { "D", "E" }) == 2 && !weaponProgress.ShouldStop &&
+    weaponProgress.RecordPage(new[] { "D", "E" }) == 2 && weaponProgress.ShouldStop,
+    "Weapon traversal stops after two unchanged pages");
 Artifact enThree = MakeArtifact(0, false, false);
 Check(!enThree.IsInvalid(), "Unenhanced three-substat artifact");
 JObject enGood = enThree.toGOODArtifact();
+Weapon englishWeapon = new Weapon
+{
+    name = Database.WeaponNames.First(x => x.Key == "ExaiphanesBlade"),
+    level = Database.WeaponLevels.First(x => x.Key.Key == "ExaiphanesBlade").Value.First(x => x.Level == 90),
+    refinement = 3, character = Database.Characters.First(x => x.Key == "Jean"), locked = true
+};
+Check(!englishWeapon.IsInvalid(), "Current weapon legal values");
+JObject enWeaponGood = englishWeapon.toGOODWeapon();
+englishWeapon.refinement = 6;
+Check(englishWeapon.IsInvalid(), "Impossible weapon refinement rejected");
+englishWeapon.refinement = 3;
 enThree.unresolvedSubstat = true;
 Check(enThree.IsInvalid(), "Unreadable fourth substat is rejected");
 Check(enGood.Value<bool>("lock") && enGood.Value<string>("location") == "Jean", "Lock and equipped state");
@@ -166,8 +191,24 @@ Check(inactiveCrit.HasValue && inactiveCrit.Value.StatKey == "critRate_" &&
         inactiveCrit.Value.Text, inactiveCritDistance, 6),
     "Japanese unactivated substat OCR label and value");
 Check(Database.WeaponNames.Any(x => x.Key == "AlleyHunter" && x.Text == "ダークアレイの狩人"), "Japanese weapon dictionary");
+Check(Database.WeaponNames.Any(x => x.Key == "ExaiphanesBlade" && x.Text == "星鋒の剣"),
+    "Current Japanese weapon dictionary");
+Check(LanguagePack.Current.WeaponAliases.Count == 20 &&
+    LanguagePack.Current.WeaponAliases.Values.All(key => Database.WeaponNames.Any(x => x.Key == key)) &&
+    LanguagePack.Current.WeaponAlias("下中滅能") == "DragonsBane" &&
+    LanguagePack.Current.WeaponAlias("雨坊") == "Rainslasher" &&
+    LanguagePack.Current.WeaponAlias("天空の要") == "SkywardHarp",
+    "Observed Japanese weapon OCR aliases resolve to current GOOD keys");
 Check(Database.rarityData[4].MainStats.Any(x => x.StatKey == "critRate_" && x.Level == 20 && x.Text.Contains("%")), "Japanese decimal percentage");
 Check(JToken.DeepEquals(enGood, MakeArtifact(0, false, false).toGOODArtifact()), "English and Japanese GOOD equivalence");
+Weapon japaneseWeapon = new Weapon
+{
+    name = Database.WeaponNames.First(x => x.Key == "ExaiphanesBlade"),
+    level = Database.WeaponLevels.First(x => x.Key.Key == "ExaiphanesBlade").Value.First(x => x.Level == 90),
+    refinement = 3, character = Database.Characters.First(x => x.Key == "Jean"), locked = true
+};
+Check(JToken.DeepEquals(enWeaponGood, japaneseWeapon.toGOODWeapon()),
+    "English and Japanese weapon GOOD equivalence");
 Artifact jaCurrent = MakeArtifact(20, true, false);
 jaCurrent.set = Database.rarityData[4].Sets.First(x => x.Key == "HeartOfTheFurnace");
 jaCurrent.character = Database.Characters.First(x => x.Key == "Odette");
@@ -275,6 +316,72 @@ if (args.Length > 1 && File.Exists(args[1]))
         Console.WriteLine($"Fields: piece={item.piece?.StatKey}, main={item.main?.StatKey}, mainLevel={item.main?.Level}, set={item.set?.Key}, subs={item.subs?.Count}, character={item.character?.Key}");
         if (!item.IsInvalid()) Console.WriteLine("GOOD artifact: " + item.toGOODArtifact().ToString(Newtonsoft.Json.Formatting.None));
     }
+}
+else if (args.Length > 2 && Directory.Exists(args[1]) && args[2] == "weapons")
+{
+    LanguagePack.Activate(scannerRoot, "ja");
+    Database.GenerateFilters();
+    using var cropEngine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel);
+    var imageFingerprints = new List<string>();
+    int validWeapons = 0;
+    int rejectedCrops = 0;
+    foreach (string path in Directory.EnumerateFiles(args[1], "GenshinArtifactImg_*.png")
+        .Where(x => args.Length < 4 || Path.GetFileName(x).Contains(args[3])).OrderBy(x => x))
+    {
+        using var crop = new Bitmap(path);
+        imageFingerprints.Add(WeaponScanProgress.Fingerprint(crop));
+        using var filtered = ImageProcessing.getWeaponImg(crop,
+            new Rectangle(0, 0, crop.Width, crop.Height), out int[] rows, false,
+            out bool locked, out Rectangle nameArea, out Rectangle statArea,
+            out Rectangle refinementArea, out Rectangle charArea);
+        Weapon item = ImageProcessing.getWeapon(filtered, rows, false, cropEngine,
+            locked, nameArea, statArea, refinementArea, charArea, crop);
+        Console.WriteLine($"{Path.GetFileName(path)}: {(item.IsInvalid() ? "invalid" : "valid")}; " +
+            $"name={item.name?.Key}, level={item.level?.Level}/{item.level?.Ascension}, " +
+            $"refinement={item.refinement}, character={item.character?.Key}, locked={item.locked}, " +
+            $"regions={nameArea}/{statArea}/{refinementArea}/{charArea}");
+        if (!item.IsInvalid())
+        {
+            validWeapons++;
+            Console.WriteLine("  GOOD: " + item.toGOODWeapon().ToString(Newtonsoft.Json.Formatting.None));
+        }
+        else
+        {
+            rejectedCrops++;
+            if (nameArea.Height > 0)
+            {
+                Rectangle nameSource = new Rectangle(0, Math.Max(0, nameArea.Y - 5), crop.Width,
+                    Math.Min(crop.Height - Math.Max(0, nameArea.Y - 5), nameArea.Height + 10));
+                using var sourceName = crop.Clone(nameSource, crop.PixelFormat);
+                using var enlargedName = new Bitmap(sourceName, new Size(sourceName.Width * 2, sourceName.Height * 2));
+                string originalName;
+                using (var namePage = cropEngine.Process(enlargedName, PageSegMode.SingleLine))
+                    originalName = namePage.GetText().Trim();
+                string matched = Database.FindClosestMatch(originalName, Database.WeaponNames,
+                    out WeaponNameData? candidate, out int distance);
+                Console.WriteLine($"  original-name={originalName}; candidate={candidate?.Key}; distance={distance}; " +
+                    $"accepted={candidate.HasValue && LanguagePack.Current.AcceptMatch(originalName, matched, distance, 3)}");
+            }
+            int rowStart = -1;
+            for (int y = 0; y < rows.Length; y++)
+            {
+                if (rows[y] > 0 && rowStart < 0) rowStart = y;
+                if ((rows[y] == 0 || y == rows.Length - 1) && rowStart >= 0)
+                {
+                    int start = Math.Max(0, rowStart - LanguagePack.Current.TextRowPadding);
+                    int end = Math.Min(filtered.Height, y + LanguagePack.Current.TextRowPadding);
+                    if (end > start)
+                    {
+                        ImageProcessing.OCRRowSimple(filtered, start, end, out string raw, "", false, cropEngine);
+                        Console.WriteLine($"  {start}-{end}: {raw}");
+                    }
+                    rowStart = -1;
+                }
+            }
+        }
+    }
+    Console.WriteLine($"Weapon replay: valid={validWeapons}, rejected={rejectedCrops}, " +
+        $"distinct static fingerprints={imageFingerprints.Distinct().Count()} of {imageFingerprints.Count} crops");
 }
 else if (args.Length > 1 && Directory.Exists(args[1]))
 {

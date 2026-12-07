@@ -54,6 +54,28 @@
       "灰域の部に立つ甘在の絵当": "灰燼の都に立つ英雄の絵巻",
       "多癌の森で内かれる夜": "残響の森で囁かれる夜話"
     },
+    "weaponAliases": {
+      "天空の要": "SkywardHarp",
+      "黒骨": "AthameArtis",
+      "鳥崩の孤灯": "BlackmarrowLantern",
+      "差超": "Azurelight",
+      "天空の人": "SkywardPride",
+      "船涯剣": "TheDockhandsAssistant",
+      "T「スーパバーアルティメット吾王魔剣」": "UltimateOverlordsMegaMagicSword",
+      "下中滅能": "DragonsBane",
+      "金拍・試作": "PrototypeAmber",
+      "時能の合": "SerpentSpine",
+      "狼引": "WolfFang",
+      "問沢": "EndOfTheLine",
+      "古税の葉": "SacrificialJade",
+      "築実": "Cloudforged",
+      "四辰": "DawningFrost",
+      "雨坊": "Rainslasher",
+      "白灯給": "WhiteTassel",
+      "黒林槍": "BlackTassel",
+      "冷丸": "CoolSteel",
+      "実りの多錠": "FruitfulHook"
+    },
     "characterOverrides": { "Traveler": "旅人" },
     "pieces": { "flower": "生の花", "plume": "死の羽", "sands": "時の砂", "goblet": "空の杯", "circlet": "理の冠" }
   }

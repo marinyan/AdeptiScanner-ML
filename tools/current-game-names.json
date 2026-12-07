@@ -1,4 +1,13 @@
 {
   "artifactSets": ["HeartOfTheFurnace", "ScarletProof"],
-  "characters": ["Odette", "Sandrone"]
+  "characters": ["Odette", "Sandrone"],
+  "weapons": [
+    "BreezeborneRefrain", "CovenantOfFrostAndSnow", "JadeVista",
+    "ClashOfKings", "EchoesOfTheHeart", "HymnOfTheMaelstrom",
+    "StarsealedEdict", "WintersHeavyHeart", "ATeaspoonOfTranscendence",
+    "BladeOfAtonement", "ForgedByTheGoldenMelody", "DisasterAndRemorse",
+    "Frostbreath", "SongOfTheVigil", "BeyondTheChrysalis", "Emberwell",
+    "ExaiphanesBlade", "HereticsMoltenBlade", "NewBough", "SilverLight",
+    "WhitelakeFrostfeather"
+  ]
 }
