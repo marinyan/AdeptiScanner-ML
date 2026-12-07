@@ -193,6 +193,10 @@ Check(inactiveCrit.HasValue && inactiveCrit.Value.StatKey == "critRate_" &&
 Check(Database.WeaponNames.Any(x => x.Key == "AlleyHunter" && x.Text == "ダークアレイの狩人"), "Japanese weapon dictionary");
 Check(Database.WeaponNames.Any(x => x.Key == "ExaiphanesBlade" && x.Text == "星鋒の剣"),
     "Current Japanese weapon dictionary");
+Database.SetCharacterName("ScannerHero", "Traveler");
+Check(Database.Characters.Any(x => x.Key == "Traveler" && x.Text == "ScannerHero 装備済"),
+    "Custom Traveler name maps to GOOD location");
+Database.SetCharacterName("旅人", "Traveler");
 Check(LanguagePack.Current.WeaponAliases.Count == 20 &&
     LanguagePack.Current.WeaponAliases.Values.All(key => Database.WeaponNames.Any(x => x.Key == key)) &&
     LanguagePack.Current.WeaponAlias("下中滅能") == "DragonsBane" &&
@@ -321,6 +325,17 @@ else if (args.Length > 2 && Directory.Exists(args[1]) && args[2] == "weapons")
 {
     LanguagePack.Activate(scannerRoot, "ja");
     Database.GenerateFilters();
+    string replaySettings = Path.Combine(scannerRoot, "settings.json");
+    if (File.Exists(replaySettings))
+    {
+        JObject settings = JObject.Parse(File.ReadAllText(replaySettings));
+        foreach (var (setting, goodKey) in new[] { ("TravelerName", "Traveler"), ("WandererName", "Wanderer") })
+        {
+            string? customName = settings.Value<string>(setting);
+            if (!string.IsNullOrWhiteSpace(customName))
+                Database.SetCharacterName(customName, goodKey);
+        }
+    }
     using var cropEngine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel);
     var imageFingerprints = new List<string>();
     int validWeapons = 0;

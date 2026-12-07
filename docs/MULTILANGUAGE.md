@@ -47,7 +47,7 @@ The test harness also replays a directory of saved rejected artifact crops. To a
 dotnet run -c Release --project 'AdeptiScanner.Tests/AdeptiScanner.Tests.csproj' -- 'AdeptiScanner GI/ScannerFiles' '<saved crop directory>' 2147483647 '<source.GOOD.json>' '<merged.GOOD.json>'
 ```
 
-For rejected weapon panels, use `weapons` as the third argument. It reports each GOOD weapon or rejection and the number of distinct static panel fingerprints; it does not merge rows into an export because overlapping captures and genuinely identical copies cannot be separated from a GOOD file alone:
+For rejected weapon panels, use `weapons` as the third argument. It reports each GOOD weapon or rejection and the number of distinct static panel fingerprints. If the supplied ScannerFiles directory has `settings.json`, it applies the saved custom Traveler and Wanderer names before replay. It does not merge rows into an export because overlapping captures and genuinely identical copies cannot be separated from a GOOD file alone:
 
 ```powershell
 dotnet run -c Release --project 'AdeptiScanner.Tests/AdeptiScanner.Tests.csproj' -- 'AdeptiScanner GI/ScannerFiles' '<saved weapon crop directory>' weapons
