@@ -25,6 +25,9 @@ namespace AdeptiScanner_GI
         public bool astralMark = false;
         public bool elixirCrafted = false;
         public int rarity = 0;
+        // A visible substat row that OCR could not resolve must not be exported as
+        // an artifact that genuinely started with only three substats.
+        public bool unresolvedSubstat = false;
 
         // not used internally, just to not lose data between import/export
         public Dictionary<string, double> importedInitialValues;
@@ -86,6 +89,8 @@ namespace AdeptiScanner_GI
             text += "Locked: " + locked + Environment.NewLine;
             text += "Astral Mark: " + astralMark + Environment.NewLine;
             text += "Elixir Crafted: " + elixirCrafted + Environment.NewLine;
+            if (unresolvedSubstat)
+                text += "Unresolved visible substat: true" + Environment.NewLine;
 
 
 
@@ -396,7 +401,7 @@ namespace AdeptiScanner_GI
         public bool IsInvalid()
         {
             // null on mandatory values
-            if (rarity < 1 || rarity > 5 || piece == null || main == null || subs == null || set == null)
+            if (rarity < 1 || rarity > 5 || piece == null || main == null || subs == null || set == null || unresolvedSubstat)
             {
                 return true;
             }

@@ -46,6 +46,8 @@ Check(!guess.HasValue, "Ambiguous OCR rejected");
 Artifact enThree = MakeArtifact(0, false, false);
 Check(!enThree.IsInvalid(), "Unenhanced three-substat artifact");
 JObject enGood = enThree.toGOODArtifact();
+enThree.unresolvedSubstat = true;
+Check(enThree.IsInvalid(), "Unreadable fourth substat is rejected");
 Check(enGood.Value<bool>("lock") && enGood.Value<string>("location") == "Jean", "Lock and equipped state");
 Artifact enFour = MakeArtifact(0, true, false);
 Check(!enFour.IsInvalid(), "Unenhanced four-substat artifact");
@@ -79,6 +81,14 @@ Check(LanguagePack.Current.Normalize("・了基御力+32") ==
     LanguagePack.Current.Normalize("防御力+32"), "Japanese defense OCR correction");
 Check(LanguagePack.Current.Normalize("理の守") == LanguagePack.Current.Normalize("理の冠"),
     "Japanese artifact slot OCR correction");
+Database.FindClosestMatch("宝の杯", Database.Pieces, out PieceData? correctedGoblet, out int gobletDistance);
+Check(correctedGoblet.HasValue && correctedGoblet.Value.StatKey == "goblet" && gobletDistance == 0,
+    "Japanese goblet OCR correction");
+Database.FindClosestMatch("震元ダメージ7.0%", Database.rarityData[4].MainStats,
+    out ArtifactMainStatData? correctedCryo, out int cryoDistance);
+Check(correctedCryo.HasValue && correctedCryo.Value.StatKey == "cryo_dmg_" &&
+    correctedCryo.Value.Level == 0 && cryoDistance == 0,
+    "Japanese elemental main-stat OCR correction");
 Database.FindClosestMatch("・会ダメージ+14.8%%", Database.rarityData[4].Substats,
     out ArtifactSubStatData? correctedCrit, out int correctedCritDistance);
 Check(correctedCrit.HasValue && correctedCrit.Value.StatKey == "critDMG_" &&
@@ -87,6 +97,13 @@ Check(correctedCrit.HasValue && correctedCrit.Value.StatKey == "critDMG_" &&
 Database.FindClosestMatch("会心率+3.19%", Database.rarityData[4].Substats,
     out ArtifactSubStatData? ambiguousCrit, out _);
 Check(!ambiguousCrit.HasValue, "Ambiguous Japanese percentage is rejected");
+Database.FindClosestMatch("・会心率*+2.79%%(アクティブ化待ち)", Database.rarityData[4].Substats,
+    out ArtifactSubStatData? inactiveCrit, out int inactiveCritDistance);
+Check(inactiveCrit.HasValue && inactiveCrit.Value.StatKey == "critRate_" &&
+    inactiveCrit.Value.StatValue == 2.7 && inactiveCrit.Value.IsUnactivated &&
+    LanguagePack.Current.AcceptMatch("・会心率*+2.79%%(アクティブ化待ち)",
+        inactiveCrit.Value.Text, inactiveCritDistance, 6),
+    "Japanese unactivated substat OCR label and value");
 Check(Database.WeaponNames.Any(x => x.Key == "AlleyHunter" && x.Text == "ダークアレイの狩人"), "Japanese weapon dictionary");
 Check(Database.rarityData[4].MainStats.Any(x => x.StatKey == "critRate_" && x.Level == 20 && x.Text.Contains("%")), "Japanese decimal percentage");
 Check(JToken.DeepEquals(enGood, MakeArtifact(0, false, false).toGOODArtifact()), "English and Japanese GOOD equivalence");
@@ -214,7 +231,8 @@ else if (args.Length > 1 && Directory.Exists(args[1]))
             astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
         Console.WriteLine($"{Path.GetFileName(path)}: {(item.IsInvalid() ? "invalid" : "valid")}; " +
             $"rarity={rarity}, piece={item.piece?.StatKey}, main={item.main?.StatKey}/{item.main?.Level}, " +
-            $"set={item.set?.Key}, subs={item.subs?.Count}, character={item.character?.Key}, locked={item.locked}");
+            $"set={item.set?.Key}, subs={item.subs?.Count}, unresolvedSubstat={item.unresolvedSubstat}, " +
+            $"character={item.character?.Key}, locked={item.locked}");
         if (!item.IsInvalid()) Console.WriteLine("  GOOD: " + item.toGOODArtifact().ToString(Newtonsoft.Json.Formatting.None));
         if (item.IsInvalid())
         {

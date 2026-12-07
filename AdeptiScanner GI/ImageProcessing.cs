@@ -1128,9 +1128,15 @@ namespace AdeptiScanner_GI
                             prevRaw = rawText;
                         }
                     }
-                    else if (rawText.Length > artifactJunkRowLengthLimit)
+                    else
                     {
-                        break;
+                        // This is still a fourth substat if OCR saw a value but
+                        // matching it to a legal roll was ambiguous or failed.
+                        // Reject the item instead of silently dropping that row.
+                        if (Regex.IsMatch(rawText, @"\+\s*\d|\d[\d.,．]*\s*[%％]"))
+                            foundArtifact.unresolvedSubstat = true;
+                        if (rawText.Length > artifactJunkRowLengthLimit)
+                            break;
                     }
                 }
                 else if (substat == 4)
