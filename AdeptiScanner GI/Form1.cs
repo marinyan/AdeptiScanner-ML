@@ -423,12 +423,26 @@ namespace AdeptiScanner_GI
                 bool running = true;
                 bool firstRun = true;
                 int firstY = 0;
-                int firstRows = 0;
                 int nextThread = 0;
                 Rectangle gridArea = new Rectangle(savedGameArea.X, savedGameArea.Y, savedArtifactArea.X - savedGameArea.X, savedGameArea.Height);
                 Point gridOffset = new Point(gridArea.X, gridArea.Y);
-                List<string> foundArtifactHashes = new List<string>();
+                ArtifactScanProgress progress = new ArtifactScanProgress();
 
+                List<Point> CaptureGridLocations()
+                {
+                    for (int attempt = 0; attempt < 3; attempt++)
+                    {
+                        using Bitmap gridImage = ImageProcessing.CaptureScreenshot(saveImages, gridArea, true);
+                        List<Point> points = ImageProcessing.equalizeGrid(
+                            ImageProcessing.getArtifactGrid(gridImage, saveImages, gridOffset),
+                            gridArea.Height / 20, gridArea.Width / 20);
+                        if (points.Count > 0)
+                            return points;
+                        if (attempt < 2)
+                            System.Threading.Thread.Sleep(200);
+                    }
+                    return new List<Point>();
+                }
 
                 GameVisibilityHandler.bringGameToFront();
 
@@ -442,12 +456,11 @@ namespace AdeptiScanner_GI
                 while (running)
                 {
                     //load current grid/scroll location
-                    Bitmap img = ImageProcessing.CaptureScreenshot(saveImages, gridArea, true);
-                    List<Point> artifactLocations = ImageProcessing.getArtifactGrid(img, saveImages, gridOffset);
-                    artifactLocations = ImageProcessing.equalizeGrid(artifactLocations, gridArea.Height / 20, gridArea.Width / 20);
+                    List<Point> artifactLocations = CaptureGridLocations();
 
                     if (artifactLocations.Count == 0)
                     {
+                        AppendStatusText("Artifact grid not found after three captures; stopping" + Environment.NewLine, false);
                         break;
                     }
                     int startTop = artifactLocations[0].Y;
@@ -465,7 +478,6 @@ namespace AdeptiScanner_GI
                     if (firstRun)
                     {
                         firstY = startTop;
-                        firstRows = rows;
                     }
 
                     if (rows >= 1)
@@ -495,12 +507,11 @@ namespace AdeptiScanner_GI
                         System.Threading.Thread.Sleep(scrollTestWait);
                         sim.Mouse.VerticalScroll(-1);
                         System.Threading.Thread.Sleep(scrollTestWait);
-                        img = ImageProcessing.CaptureScreenshot(saveImages, gridArea, true);
-                        artifactLocations = ImageProcessing.getArtifactGrid(img, saveImages, gridOffset);
-                        artifactLocations = ImageProcessing.equalizeGrid(artifactLocations, gridArea.Height / 20, gridArea.Width / 20);
+                        artifactLocations = CaptureGridLocations();
 
                         if (artifactLocations.Count == 0)
                         {
+                            AppendStatusText("Artifact grid not found after scroll; stopping" + Environment.NewLine, false);
                             break;
                         }
                         int distPerScroll = (startTop - artifactLocations[0].Y) / 2;
@@ -510,10 +521,6 @@ namespace AdeptiScanner_GI
                             scrollsNeeded = distToScroll / distPerScroll;
                         }
 
-                        if (scrollsNeeded <= 0 || distPerScroll == 0 || rows < Math.Max(firstRows - 1, 0))
-                        {
-                            running = false;
-                        }
                         /*Console.WriteLine("firstY " + firstY + Environment.NewLine
                             + "startTop " + startTop + Environment.NewLine
                             + "currTop " + weaponLocations[0].Y + Environment.NewLine
@@ -527,9 +534,12 @@ namespace AdeptiScanner_GI
                             scrollsNeeded--;
                         }
                         System.Threading.Thread.Sleep(scrollSleepWait);
-                        img = ImageProcessing.CaptureScreenshot(saveImages, gridArea, true);
-                        artifactLocations = ImageProcessing.getArtifactGrid(img, saveImages, gridOffset);
-                        artifactLocations = ImageProcessing.equalizeGrid(artifactLocations, gridArea.Height / 20, gridArea.Width / 20);
+                        artifactLocations = CaptureGridLocations();
+                        if (artifactLocations.Count == 0)
+                        {
+                            AppendStatusText("Artifact grid not found after page scroll; stopping" + Environment.NewLine, false);
+                            break;
+                        }
                     }
 
 
@@ -537,6 +547,7 @@ namespace AdeptiScanner_GI
 
                     //select and OCR each artifact in list
                     bool repeat = false;
+                    progress.BeginPage();
                     for (int i = 0; i < artifactLocations.Count;)
                     {
                         Point p = artifactLocations[i];
@@ -561,30 +572,26 @@ namespace AdeptiScanner_GI
                         Bitmap artifactSC = ImageProcessing.CaptureScreenshot(saveImages, savedArtifactArea, true);
 
                         //check if artifact already found using hash of pixels, without the right edge due to lock/unlock animation
-                        Bitmap withoutLock = new Bitmap(artifactSC.Width * 3 / 4, artifactSC.Height);
-                        using (Graphics g = Graphics.FromImage(withoutLock))
+                        string hash;
+                        using (Bitmap withoutLock = new Bitmap(artifactSC.Width * 3 / 4, artifactSC.Height))
                         {
-                            g.DrawImage(artifactSC, 0, 0, new Rectangle(0, 0, artifactSC.Width * 3 / 4, artifactSC.Height), GraphicsUnit.Pixel);
+                            using (Graphics g = Graphics.FromImage(withoutLock))
+                            {
+                                g.DrawImage(artifactSC, 0, 0, new Rectangle(0, 0, artifactSC.Width * 3 / 4, artifactSC.Height), GraphicsUnit.Pixel);
+                            }
+                            BitmapData imgData = withoutLock.LockBits(new Rectangle(0, 0, withoutLock.Width, withoutLock.Height), ImageLockMode.ReadWrite, withoutLock.PixelFormat);
+                            int numBytes = Math.Abs(imgData.Stride) * imgData.Height;
+                            byte[] imgBytes = new byte[numBytes];
+                            Marshal.Copy(imgData.Scan0, imgBytes, 0, numBytes);
+                            withoutLock.UnlockBits(imgData);
+                            hash = string.Concat(sha1.ComputeHash(imgBytes).Select(x => x.ToString("X2")));
                         }
-                        BitmapData imgData = withoutLock.LockBits(new Rectangle(0, 0, withoutLock.Width, withoutLock.Height), ImageLockMode.ReadWrite, withoutLock.PixelFormat);
-                        int numBytes = Math.Abs(imgData.Stride) * imgData.Height;
-                        byte[] imgBytes = new byte[numBytes];
-                        Marshal.Copy(imgData.Scan0, imgBytes, 0, numBytes);
-                        //int PixelSize = 4; //ARGB, reverse order
-                        withoutLock.UnlockBits(imgData);
-                        //https://stackoverflow.com/a/800469 with some liberty
-                        string hash = string.Concat(sha1.ComputeHash(imgBytes).Select(x => x.ToString("X2")));
 
-                        if (foundArtifactHashes.Contains(hash))
+                        if (!progress.TryRecord(hash))
                         {
                             if (repeat)
                             {
-                                if (running)
-                                {
-                                    AppendStatusText("Duplicate artifact found, stopping after this screen" + Environment.NewLine, false);
-                                }
-                                running = false;
-                                Console.WriteLine("Duplicate at " + p.ToString());
+                                artifactSC.Dispose();
                                 repeat = false;
                                 i++;
                                 continue;
@@ -592,20 +599,25 @@ namespace AdeptiScanner_GI
                             else
                             {
                                 repeat = true;
-                                Console.WriteLine("Rechecking at " + p.ToString());
+                                artifactSC.Dispose();
                                 System.Threading.Thread.Sleep(recheckSleepWait);
                                 continue;
                             }
 
                         }
-                        foundArtifactHashes.Add(hash);
-
                         //queue up processing of artifact
                         threadQueues[nextThread].Enqueue(artifactSC);
                         nextThread = (nextThread + 1) % ThreadCount;
 
                         i++;
                         repeat = false;
+                    }
+
+                    if (progress.EndPage())
+                    {
+                        AppendStatusText("Two screens contained no new artifacts; stopping after "
+                            + progress.SeenCount + " captured items" + Environment.NewLine, false);
+                        running = false;
                     }
 
                 }

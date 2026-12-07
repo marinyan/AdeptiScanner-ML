@@ -43,6 +43,19 @@ Check(LanguagePack.Current.Normalize("HP12.3%") != LanguagePack.Current.Normaliz
 var ambiguous = new List<SimpleParsable> { new("ABC"), new("ABD") };
 Database.FindClosestMatch("ABX", ambiguous, out SimpleParsable? guess, out _);
 Check(!guess.HasValue, "Ambiguous OCR rejected");
+var scanProgress = new ArtifactScanProgress();
+scanProgress.BeginPage();
+Check(scanProgress.TryRecord("A") && scanProgress.TryRecord("B") && !scanProgress.EndPage(),
+    "Artifact traversal records first screen");
+scanProgress.BeginPage();
+Check(!scanProgress.TryRecord("B") && scanProgress.TryRecord("C") && !scanProgress.EndPage(),
+    "Overlapping screen continues after a duplicate");
+scanProgress.BeginPage();
+Check(!scanProgress.TryRecord("B") && !scanProgress.EndPage(),
+    "One unchanged screen does not stop traversal");
+scanProgress.BeginPage();
+Check(!scanProgress.TryRecord("C") && scanProgress.EndPage() && scanProgress.SeenCount == 3,
+    "Repeated unchanged screens stop traversal");
 Artifact enThree = MakeArtifact(0, false, false);
 Check(!enThree.IsInvalid(), "Unenhanced three-substat artifact");
 JObject enGood = enThree.toGOODArtifact();
