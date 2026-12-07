@@ -28,6 +28,9 @@ namespace AdeptiScanner_GI
         // A visible substat row that OCR could not resolve must not be exported as
         // an artifact that genuinely started with only three substats.
         public bool unresolvedSubstat = false;
+        // An equipped footer was visible but its character could not be read.
+        // An empty GOOD location would silently discard this information.
+        public bool unresolvedCharacter = false;
 
         // not used internally, just to not lose data between import/export
         public Dictionary<string, double> importedInitialValues;
@@ -401,7 +404,7 @@ namespace AdeptiScanner_GI
         public bool IsInvalid()
         {
             // null on mandatory values
-            if (rarity < 1 || rarity > 5 || piece == null || main == null || subs == null || set == null || unresolvedSubstat)
+            if (rarity < 1 || rarity > 5 || piece == null || main == null || subs == null || set == null || unresolvedSubstat || unresolvedCharacter)
             {
                 return true;
             }

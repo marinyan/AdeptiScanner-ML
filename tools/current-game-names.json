@@ -1,6 +1,6 @@
 {
   "artifactSets": ["HeartOfTheFurnace", "ScarletProof"],
-  "characters": ["Odette", "Sandrone"],
+  "characters": ["Odette", "Sandrone", "Mitya", "Valeriy", "Vodyanitsa", "Vesna", "Alyosha"],
   "weapons": [
     "BreezeborneRefrain", "CovenantOfFrostAndSnow", "JadeVista",
     "ClashOfKings", "EchoesOfTheHeart", "HymnOfTheMaelstrom",

@@ -9,6 +9,19 @@ static void Check(bool value, string name)
     Console.WriteLine("PASS " + name);
 }
 
+static void ApplySavedCustomCharacterNames(string scannerRoot)
+{
+    string replaySettings = Path.Combine(scannerRoot, "settings.json");
+    if (!File.Exists(replaySettings)) return;
+    JObject settings = JObject.Parse(File.ReadAllText(replaySettings));
+    foreach (var (setting, goodKey) in new[] { ("TravelerName", "Traveler"), ("WandererName", "Wanderer") })
+    {
+        string? customName = settings.Value<string>(setting);
+        if (!string.IsNullOrWhiteSpace(customName))
+            Database.SetCharacterName(customName, goodKey);
+    }
+}
+
 static Artifact MakeArtifact(int level, bool fourth, bool unactivated)
 {
     var db = Database.rarityData[4];
@@ -38,6 +51,9 @@ Check(Database.WeaponNames.Any(x => x.Key == "ExaiphanesBlade" && x.Text == "Exa
         x.Value.Any(level => level.Level == 90 && level.BaseAtk == "608")),
     "Current weapon data and legal level");
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "GladiatorsFinale" && x.Text == "Gladiator's Finale"), "English set name");
+Check(Database.Characters.Count == 123 &&
+    Database.Characters.Any(x => x.Key == "Vodyanitsa" && x.Text == "Equipped: Vodyanitsa"),
+    "Current English equipped-character data");
 Check(Database.ArtifactNames.Count == 299 && Database.ArtifactNames.Any(x => x.SetKey == "GladiatorsFinale" && x.SlotKey == "flower" && x.Text == "Gladiator's Nostalgia"), "English artifact piece names");
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "HeartOfTheFurnace" && x.Text == "Heart of the Furnace"), "Current English set name");
 Check(LanguagePack.Current.Normalize("ＨＰ＋１，２３４．５％") == LanguagePack.Current.Normalize("HP+1,234.5%"), "Unicode and full-width numeric normalization");
@@ -91,6 +107,10 @@ Check(englishWeapon.IsInvalid(), "Impossible weapon refinement rejected");
 englishWeapon.refinement = 3;
 enThree.unresolvedSubstat = true;
 Check(enThree.IsInvalid(), "Unreadable fourth substat is rejected");
+enThree.unresolvedSubstat = false;
+enThree.unresolvedCharacter = true;
+Check(enThree.IsInvalid(), "Visible equipped footer without character is rejected");
+enThree.unresolvedCharacter = false;
 Check(enGood.Value<bool>("lock") && enGood.Value<string>("location") == "Jean", "Lock and equipped state");
 Artifact enFour = MakeArtifact(0, true, false);
 Check(!enFour.IsInvalid(), "Unenhanced four-substat artifact");
@@ -188,6 +208,10 @@ foreach (var (raw, key) in new (string Raw, string Key)[]
 Check(Database.ArtifactNames.Any(x => x.SetKey == "HeartOfTheFurnace" && x.SlotKey == "flower" && x.Text == "鋳造者の推察"), "Current Japanese artifact name");
 Check(Database.Characters.Any(x => x.Key == "Odette" && x.Text == "オデット 装備済"), "Japanese equipped-character suffix");
 Check(Database.Characters.Any(x => x.Key == "Sandrone" && x.Text == "サンドローネ 装備済"), "Current Japanese equipped character");
+Check(Database.Characters.Count == 123 &&
+    Database.Characters.Any(x => x.Key == "Vodyanitsa" && x.Text == "ヴォジャニーツァ 装備済") &&
+    Database.Characters.Any(x => x.Key == "Gaming" && x.Text == "嘉明 装備済"),
+    "Japanese equipped-character data for replay");
 Check(LanguagePack.Current.Normalize("・会ダメージ+14.8%%") ==
     LanguagePack.Current.Normalize("会心ダメージ+14.8%"), "Japanese OCR label and percent correction");
 Check(LanguagePack.Current.Normalize("・了基御力+32") ==
@@ -197,6 +221,9 @@ Check(LanguagePack.Current.Normalize("理の守") == LanguagePack.Current.Normal
 Database.FindClosestMatch("宝の杯", Database.Pieces, out PieceData? correctedGoblet, out int gobletDistance);
 Check(correctedGoblet.HasValue && correctedGoblet.Value.StatKey == "goblet" && gobletDistance == 0,
     "Japanese goblet OCR correction");
+Database.FindClosestMatch("企の杯", Database.Pieces, out PieceData? observedGoblet, out int observedGobletDistance);
+Check(observedGoblet.HasValue && observedGoblet.Value.StatKey == "goblet" && observedGobletDistance == 0,
+    "Observed Japanese goblet OCR correction");
 Database.FindClosestMatch("震元ダメージ7.0%", Database.rarityData[4].MainStats,
     out ArtifactMainStatData? correctedCryo, out int cryoDistance);
 Check(correctedCryo.HasValue && correctedCryo.Value.StatKey == "cryo_dmg_" &&
@@ -317,10 +344,47 @@ finally
         Directory.Delete(fixtureRoot, true);
 }
 Console.WriteLine("All language pack tests passed.");
+if (args.Length == 7 && args[2] == "label-probe" && File.Exists(args[1]))
+{
+    LanguagePack.Activate(scannerRoot, "ja");
+    Database.GenerateFilters();
+    using var sourceImage = new Bitmap(args[1]);
+    using var labelImage = sourceImage.Clone(new Rectangle(
+        int.Parse(args[3]), int.Parse(args[4]), int.Parse(args[5]), int.Parse(args[6])),
+        sourceImage.PixelFormat);
+    using var labelEngine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel);
+    foreach (int scale in new[] { 1, 2, 3 })
+    foreach (int threshold in new[] { -1, 120, 130, 135, 140 })
+    {
+        using var scan = new Bitmap(labelImage.Width * scale, labelImage.Height * scale);
+        using (var graphics = Graphics.FromImage(scan))
+        {
+            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            graphics.DrawImage(labelImage, 0, 0, scan.Width, scan.Height);
+        }
+        if (threshold >= 0)
+            for (int y = 0; y < scan.Height; y++)
+            for (int x = 0; x < scan.Width; x++)
+            {
+                Color pixel = scan.GetPixel(x, y);
+                int brightness = (pixel.R + pixel.G + pixel.B) / 3;
+                scan.SetPixel(x, y, brightness >= threshold ? Color.Black : Color.White);
+            }
+        foreach (PageSegMode mode in new[] { PageSegMode.SingleLine, PageSegMode.SingleWord })
+        {
+            using var page = labelEngine.Process(scan, mode);
+            string raw = page.GetText().Trim();
+            Database.FindClosestMatch(raw, Database.Characters, out CharacterNameData? character, out int distance);
+            Console.WriteLine($"scale={scale} threshold={threshold} mode={mode}: {raw}; character={character?.Key}; distance={distance}");
+        }
+    }
+    return;
+}
 if (args.Length > 1 && File.Exists(args[1]))
 {
     LanguagePack.Activate(scannerRoot, "ja");
     Database.GenerateFilters();
+    ApplySavedCustomCharacterNames(scannerRoot);
     using var screenshot = new Bitmap(args[1]);
     var gameArea = ImageProcessing.findGameArea(screenshot);
     var artifactArea = ImageProcessing.findArtifactArea(screenshot, gameArea ??
@@ -354,17 +418,7 @@ else if (args.Length > 2 && Directory.Exists(args[1]) && args[2] == "weapons")
 {
     LanguagePack.Activate(scannerRoot, "ja");
     Database.GenerateFilters();
-    string replaySettings = Path.Combine(scannerRoot, "settings.json");
-    if (File.Exists(replaySettings))
-    {
-        JObject settings = JObject.Parse(File.ReadAllText(replaySettings));
-        foreach (var (setting, goodKey) in new[] { ("TravelerName", "Traveler"), ("WandererName", "Wanderer") })
-        {
-            string? customName = settings.Value<string>(setting);
-            if (!string.IsNullOrWhiteSpace(customName))
-                Database.SetCharacterName(customName, goodKey);
-        }
-    }
+    ApplySavedCustomCharacterNames(scannerRoot);
     using var cropEngine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel);
     var imageFingerprints = new List<string>();
     int validWeapons = 0;
@@ -431,6 +485,7 @@ else if (args.Length > 1 && Directory.Exists(args[1]))
 {
     LanguagePack.Activate(scannerRoot, "ja");
     Database.GenerateFilters();
+    ApplySavedCustomCharacterNames(scannerRoot);
     using var cropEngine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel);
     int limit = args.Length > 2 && int.TryParse(args[2], out int requested) ? requested : int.MaxValue;
     var replayed = new List<Artifact>();
@@ -448,7 +503,7 @@ else if (args.Length > 1 && Directory.Exists(args[1]))
         Console.WriteLine($"{Path.GetFileName(path)}: {(item.IsInvalid() ? "invalid" : "valid")}; " +
             $"rarity={rarity}, piece={item.piece?.StatKey}, main={item.main?.StatKey}/{item.main?.Level}, " +
             $"set={item.set?.Key}, subs={item.subs?.Count}, unresolvedSubstat={item.unresolvedSubstat}, " +
-            $"character={item.character?.Key}, locked={item.locked}, level={item.level?.Key}, " +
+            $"character={item.character?.Key}, charArea={charArea}, locked={item.locked}, level={item.level?.Key}, " +
             $"subValues={string.Join(',', item.subs?.Select(x => x.StatKey + '=' + x.StatValue + (x.IsUnactivated ? '?' : ' ')) ?? Enumerable.Empty<string>())}");
         if (!item.IsInvalid())
         {

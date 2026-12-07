@@ -1028,18 +1028,25 @@ namespace AdeptiScanner_GI
             // Small colored labels can lose the distinguishing first glyph
             // during black/white filtering. Require two exact reads at
             // different scales before using the original colors as evidence.
+            List<string> colorLabels = new();
             string nativeLabel = ReadExactLabel(sourceRow);
             if (nativeLabel != null)
+                colorLabels.Add(nativeLabel);
+            foreach (int scale in new[] { 2, 3 })
             {
-                using Bitmap enlarged = new Bitmap(sourceRow.Width * 3, sourceRow.Height * 3);
+                using Bitmap enlarged = new Bitmap(sourceRow.Width * scale, sourceRow.Height * scale);
                 using (Graphics graphics = Graphics.FromImage(enlarged))
                 {
                     graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                     graphics.DrawImage(sourceRow, 0, 0, enlarged.Width, enlarged.Height);
                 }
-                if (ReadExactLabel(enlarged) == nativeLabel)
-                    return nativeLabel;
+                string scaledLabel = ReadExactLabel(enlarged);
+                if (scaledLabel != null)
+                    colorLabels.Add(scaledLabel);
             }
+            var consensus = colorLabels.GroupBy(label => label).Where(group => group.Count() >= 2).ToList();
+            if (consensus.Count == 1)
+                return consensus[0].Key;
 
             List<string> exactLabels = new();
             foreach (int threshold in pack.MainStatLabelThresholds)
@@ -1078,6 +1085,55 @@ namespace AdeptiScanner_GI
             Match levelMatch = Regex.Match(text, @"\+\s*(\d{1,2})(?!\d)");
             return levelMatch.Success && int.TryParse(levelMatch.Groups[1].Value, out int level)
                 && level == expectedLevel;
+        }
+
+        private static CharacterNameData? ReadEquippedCharacterFromOriginal(Bitmap originalImage,
+            Rectangle? originalArea, Rectangle charArea, TesseractEngine tessEngine)
+        {
+            if (originalImage == null || charArea.Width <= 0 || charArea.Height <= 0)
+                return null;
+            Rectangle panel = originalArea ?? new Rectangle(0, 0, originalImage.Width, originalImage.Height);
+            int left = (int)Math.Round(panel.Width * 0.15); // exclude the character portrait
+            // Saved rejected panels may have black padding below the footer.
+            // The visible equipment banner is about one eighth of panel width.
+            int footerHeight = Math.Min(charArea.Height, (int)Math.Ceiling(panel.Width * 0.12));
+            Rectangle source = new Rectangle(panel.X + left, panel.Y + charArea.Top,
+                panel.Width - left, footerHeight);
+            if (source.Width <= 0 || !new Rectangle(0, 0, originalImage.Width, originalImage.Height).Contains(source))
+                return null;
+
+            using Bitmap sourceRow = new Bitmap(source.Width, source.Height);
+            using (Graphics graphics = Graphics.FromImage(sourceRow))
+                graphics.DrawImage(originalImage, new Rectangle(0, 0, source.Width, source.Height),
+                    source, GraphicsUnit.Pixel);
+
+            List<CharacterNameData> exactReads = new();
+            List<CharacterNameData> nearReads = new();
+            foreach (int scale in new[] { 1, 2, 3 })
+            {
+                using Bitmap scan = new Bitmap(sourceRow.Width * scale, sourceRow.Height * scale);
+                using (Graphics graphics = Graphics.FromImage(scan))
+                {
+                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    graphics.DrawImage(sourceRow, 0, 0, scan.Width, scan.Height);
+                }
+                using var page = tessEngine.Process(scan, (PageSegMode)LanguagePack.Current.RowPageSegMode);
+                Database.FindClosestMatch(page.GetText(), Database.Characters,
+                    out CharacterNameData? match, out int distance);
+                if (match.HasValue && distance == 0)
+                    exactReads.Add(match.Value);
+                else if (match.HasValue && distance == 1)
+                    nearReads.Add(match.Value);
+            }
+            var consensus = exactReads.GroupBy(read => read.Key).Where(group => group.Count() >= 2).ToList();
+            if (consensus.Count == 1)
+                return consensus[0].First();
+            // A short name can lose one glyph at native size. One exact read
+            // supported by two independent one-glyph reads is still specific.
+            if (exactReads.Count == 1 && nearReads.Count >= 2 &&
+                nearReads.All(read => read.Key == exactReads[0].Key))
+                return exactReads[0];
+            return null;
         }
 
         public static bool HasMainStatLabelEvidence(string rawText, ArtifactMainStatData candidate)
@@ -1359,6 +1415,10 @@ namespace AdeptiScanner_GI
                     break;
                 }
             }
+            if (!foundArtifact.character.HasValue && charArea.Height > 0)
+                foundArtifact.character = ReadEquippedCharacterFromOriginal(originalImage, originalArea,
+                    charArea, tessEngine);
+            foundArtifact.unresolvedCharacter = charArea.Height > 0 && !foundArtifact.character.HasValue;
 
             // The first artifact-name line may wrap. Use its stable set/slot mapping
             // only as a fallback when a normal field was not recognized.
