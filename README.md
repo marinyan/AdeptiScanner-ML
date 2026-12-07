@@ -10,6 +10,8 @@ The **Advanced** tab has independent **Game language** and **Scanner language** 
 
 The Japanese pack includes translated names for the 61 artifact sets, 289 individual artifact pieces, 116 characters and 232 weapons in the bundled `ArtifactInfo.json`, plus stat and slot labels. It uses Tesseract's Japanese model. GOOD keys stay language independent. A scan that cannot confidently identify an item is rejected instead of being exported with a guessed key.
 
+Fullscreen and borderless capture now use the artifact details panel as an anchor when no Windows title bar is present. The details panel must be visible when you press **Capture**. A saved 2559×1599 Japanese screenshot detected the panel, but its version 7.0 set and equipped character are newer than the bundled Luna VII dictionary; that item is correctly rejected until the game data and language pack are updated.
+
 For analysis, enable **Save OCR diagnostics** in Advanced. Cropped OCR rows and `ocr.jsonl` are written locally to `ScannerFiles/diagnostics`; the scanner does not upload these files. You can replay a saved screenshot without starting Genshin: hold **Shift** while pressing **Read Stats**, select a screenshot, and inspect the result. This path uses the current Game language setting. See [multilingual development and validation](docs/MULTILANGUAGE.md) for known limitations, tests, adding packs and release builds.
 
 ### 日本語版原神での確認

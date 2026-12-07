@@ -66,6 +66,32 @@ Check(Database.ArtifactNames.Count == 289 && Database.ArtifactNames.Any(x => x.S
 Check(Database.WeaponNames.Any(x => x.Key == "AlleyHunter" && x.Text == "ダークアレイの狩人"), "Japanese weapon dictionary");
 Check(Database.rarityData[4].MainStats.Any(x => x.StatKey == "critRate_" && x.Level == 20 && x.Text.Contains("%")), "Japanese decimal percentage");
 Check(JToken.DeepEquals(enGood, MakeArtifact(0, false, false).toGOODArtifact()), "English and Japanese GOOD equivalence");
+using (var blank = new Bitmap(800, 600))
+{
+    using (var graphics = Graphics.FromImage(blank)) graphics.Clear(Color.FromArgb(30, 35, 50));
+    Check(ImageProcessing.findArtifactArea(blank, new Rectangle(0, 0, 800, 600)) == Rectangle.Empty,
+        "Missing artifact panel returns empty without an exception");
+    Check(ImageProcessing.findGameArea(blank) == null, "Non-game fullscreen image is rejected");
+    using var emptyArtifact = ImageProcessing.getArtifactImg(blank, new Rectangle(550, 80, 180, 450),
+        out _, false, out _, out _, out _, out _, out _, out _, out _, out _, out _);
+    Check(emptyArtifact.Width == 1, "Blank artifact text does not cause a crop exception");
+}
+using (var fullscreen = new Bitmap(800, 600))
+{
+    fullscreen.SetResolution(144, 144);
+    using (var graphics = Graphics.FromImage(fullscreen))
+    {
+        graphics.Clear(Color.FromArgb(30, 35, 50));
+        using var header = new SolidBrush(Color.FromArgb(188, 105, 50));
+        using var footer = new SolidBrush(Color.FromArgb(255, 230, 190));
+        graphics.FillRectangle(header, 550, 80, 180, 50);
+        graphics.FillRectangle(footer, 550, 510, 180, 20);
+    }
+    Check(ImageProcessing.findGameArea(fullscreen) == new Rectangle(0, 0, 800, 600),
+        "Borderless game area uses artifact panel anchor");
+    Check(ImageProcessing.findArtifactArea(fullscreen, new Rectangle(0, 0, 800, 600)) ==
+        new Rectangle(550, 80, 180, 450), "High-DPI artifact panel detection");
+}
 using (var engine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel))
 {
     Check(engine != null, "Japanese OCR model loads");
@@ -111,3 +137,26 @@ finally
         Directory.Delete(fixtureRoot, true);
 }
 Console.WriteLine("All language pack tests passed.");
+if (args.Length > 1)
+{
+    LanguagePack.Activate(scannerRoot, "ja");
+    Database.GenerateFilters();
+    using var screenshot = new Bitmap(args[1]);
+    var gameArea = ImageProcessing.findGameArea(screenshot);
+    var artifactArea = ImageProcessing.findArtifactArea(screenshot, gameArea ??
+        new Rectangle(0, 0, screenshot.Width, screenshot.Height));
+    Console.WriteLine("Saved Japanese screenshot: game=" + gameArea + ", artifact=" + artifactArea);
+    if (artifactArea != Rectangle.Empty)
+    {
+        using var filtered = ImageProcessing.getArtifactImg(screenshot, artifactArea,
+            out int[] rows, false, out bool locked, out bool astralMark, out bool elixirCrafted,
+            out int rarity, out Rectangle typeMainArea, out Rectangle levelArea,
+            out Rectangle subArea, out Rectangle setArea, out Rectangle charArea);
+        Console.WriteLine($"Filtered regions: rarity={rarity}, locked={locked}, type={typeMainArea}, level={levelArea}, sub={subArea}, set={setArea}, character={charArea}");
+        using var screenshotEngine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel);
+        var item = ImageProcessing.getArtifacts(filtered, rows, false, screenshotEngine, locked,
+            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea);
+        Console.WriteLine("Saved Japanese screenshot recognition: " + (item.IsInvalid() ? "invalid" : "valid"));
+        Console.WriteLine($"Fields: piece={item.piece?.StatKey}, main={item.main?.StatKey}, mainLevel={item.main?.Level}, set={item.set?.Key}, subs={item.subs?.Count}, character={item.character?.Key}");
+    }
+}

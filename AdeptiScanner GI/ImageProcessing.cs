@@ -12,7 +12,7 @@ using Tesseract;
 
 namespace AdeptiScanner_GI
 {
-    class ImageProcessing
+    public class ImageProcessing
     {
         public static List<Point> getArtifactGrid(Bitmap areaImg, bool saveImages, Point coordOffset)
         {
@@ -272,12 +272,15 @@ namespace AdeptiScanner_GI
         /// <returns>Area of <paramref name="img"/> containing the artifact info</returns>
         public static Rectangle findArtifactArea(Bitmap img, Rectangle gameArea)
         {
+            gameArea = Rectangle.Intersect(gameArea, new Rectangle(0, 0, img.Width, img.Height));
+            if (gameArea.Width < 4 || gameArea.Height < 4)
+                return Rectangle.Empty;
             //Cut out relevant part of image
             gameArea = new Rectangle(gameArea.X + gameArea.Width / 2, gameArea.Y, gameArea.Width / 2, gameArea.Height);
-            Bitmap areaImg = new Bitmap(gameArea.Width, gameArea.Height);
+            using Bitmap areaImg = new Bitmap(gameArea.Width, gameArea.Height);
             using (Graphics g = Graphics.FromImage(areaImg))
             {
-                g.DrawImage(img, 0, 0, gameArea, GraphicsUnit.Pixel);
+                g.DrawImage(img, new Rectangle(0, 0, gameArea.Width, gameArea.Height), gameArea, GraphicsUnit.Pixel);
             }
 
             int[] cols = new int[gameArea.Width];
@@ -299,34 +302,33 @@ namespace AdeptiScanner_GI
                 }
             }
 
-            //Find artifact text columns
-            int edgewidth = 0;
-            //find right edge
-            while (cols[cols.Length - 1 - edgewidth] / (double)gameArea.Height < 0.02)
-                edgewidth++;
-            int rightmost = cols.Length - edgewidth - 1;
-            //find left edge
-            int leftmost = rightmost - edgewidth;
+            // Use the contiguous name-header color band nearest the right edge.
+            // The old edge-gap heuristic could extend into inventory tiles, and
+            // indexed past cols[0] when no matching header was present.
+            int minimumHits = Math.Max(2, (int)(gameArea.Height * 0.02));
+            int rightmost = Array.FindLastIndex(cols, count => count >= minimumHits);
+            if (rightmost < 0) return Rectangle.Empty;
+            int leftmost = rightmost;
             int misses = 0;
-            while (leftmost - misses > 0 && misses < edgewidth)
+            int maxGap = Math.Max(8, gameArea.Width / 100);
+            int leftMinimumHits = Math.Max(2, (int)(gameArea.Height * 0.005));
+            for (int x = rightmost - 1; x >= 0; x--)
             {
-                if (cols[leftmost - misses] / (double)gameArea.Height > 0.01)
+                if (cols[x] >= leftMinimumHits)
                 {
-                    leftmost -= misses + 1;
+                    leftmost = x;
                     misses = 0;
                 }
-                else
-                {
-                    misses++;
-                }
+                else if (++misses > maxGap)
+                    break;
             }
-            leftmost = Math.Min(leftmost+3, gameArea.Width - 1);
+            if (rightmost - leftmost < gameArea.Width / 10) return Rectangle.Empty;
 
-
-            int top = 0;
-            for (int y = top; y < gameArea.Height - 1; y++)
+            int probeX = leftmost + (rightmost - leftmost) / 4;
+            int top = -1;
+            for (int y = 0; y < gameArea.Height; y++)
             {
-                int i = (y * gameArea.Width + (leftmost * 3 + rightmost) / 4) * PixelSize;
+                int i = (y * gameArea.Width + probeX) * PixelSize;
                 var pixel = imgBytes.AsSpan(i, 4);
                 if (PixelIsColor(pixel, GameColor.BackgroundArtifactName)) //look for artifact name background colour
                 {
@@ -334,20 +336,22 @@ namespace AdeptiScanner_GI
                     break;
                 }
             }
+            if (top < 0) return Rectangle.Empty;
 
-            int height = gameArea.Height - 1;
-            for (int y = height; y > top; y--)
+            int bottom = gameArea.Height;
+            for (int y = gameArea.Height - 1; y > top; y--)
             {
-                int i = (y * gameArea.Width + (leftmost*3 + rightmost )/4) * PixelSize;
+                int i = (y * gameArea.Width + probeX) * PixelSize;
                 var pixel = imgBytes.AsSpan(i, 4);
                 if (PixelIsColor(pixel, GameColor.BackgroundCharacterArea) || PixelIsColor(pixel, GameColor.BackgroundWhiteIsh)) //look for white-ish text background
                 {
-                    height = y - top;
+                    bottom = y + 1;
                     break;
                 }
             }
 
-            return new Rectangle(gameArea.Left + leftmost, gameArea.Top + top, rightmost - leftmost, height);
+            return bottom > top ? new Rectangle(gameArea.Left + leftmost, gameArea.Top + top,
+                rightmost - leftmost + 1, bottom - top) : Rectangle.Empty;
         }
 
         /// <summary>
@@ -370,7 +374,7 @@ namespace AdeptiScanner_GI
             Bitmap areaImg = new Bitmap(area.Width, area.Height);
             using (Graphics g = Graphics.FromImage(areaImg))
             {
-                g.DrawImage(img, 0, 0, area, GraphicsUnit.Pixel);
+                g.DrawImage(img, new Rectangle(0, 0, area.Width, area.Height), area, GraphicsUnit.Pixel);
             }
             int width = areaImg.Width;
             int height = areaImg.Height;
@@ -548,7 +552,7 @@ namespace AdeptiScanner_GI
             Bitmap areaImg = new Bitmap(area.Width, area.Height);
             using (Graphics g = Graphics.FromImage(areaImg))
             {
-                g.DrawImage(img, 0, 0, area, GraphicsUnit.Pixel);
+                g.DrawImage(img, new Rectangle(0, 0, area.Width, area.Height), area, GraphicsUnit.Pixel);
             }
             int width = areaImg.Width;
             int height = areaImg.Height;
@@ -746,17 +750,22 @@ namespace AdeptiScanner_GI
             Marshal.Copy(imgBytes, 0, imgData.Scan0, numBytes);
             areaImg.UnlockBits(imgData);
 
+            if (rightEdge <= leftEdge)
+            {
+                areaImg.Dispose();
+                return new Bitmap(1, height);
+            }
             Bitmap thinImg = new Bitmap(rightEdge - leftEdge, height);
             using (Graphics g = Graphics.FromImage(thinImg))
             {
-                g.DrawImage(areaImg, 0, 0, new Rectangle(leftEdge, 0, rightEdge - leftEdge, height), GraphicsUnit.Pixel);
+                g.DrawImage(areaImg, new Rectangle(0, 0, rightEdge - leftEdge, height), new Rectangle(leftEdge, 0, rightEdge - leftEdge, height), GraphicsUnit.Pixel);
             }
-            areaImg = thinImg;
+            areaImg.Dispose();
 
             string timestamp = DateTime.UtcNow.ToString("yyyy-MM-dd HH-mm-ssff");
             if (saveImages)
-                areaImg.Save(Path.Join(Database.appDir, "images", "GenshinArtifactImgFiltered_" + timestamp + ".png"));
-            return areaImg;
+                thinImg.Save(Path.Join(Database.appDir, "images", "GenshinArtifactImgFiltered_" + timestamp + ".png"));
+            return thinImg;
         }
 
         /// <summary>
@@ -868,7 +877,10 @@ namespace AdeptiScanner_GI
                 }
                 return new Rectangle(left, top, width, height);
             }
-            return null;
+            // Fullscreen or borderless capture has no Windows title bar. A valid
+            // artifact panel is a safer anchor than assuming every image is a game.
+            Rectangle fullArea = new Rectangle(0, 0, fullWidth, fullHeight);
+            return findArtifactArea(full, fullArea) != Rectangle.Empty ? fullArea : null;
         }
 
         /// <summary>
@@ -928,7 +940,7 @@ namespace AdeptiScanner_GI
             using (Graphics g = Graphics.FromImage(scanArea))
             {
                 Rectangle sourceRect = new Rectangle(0, start, img.Width, height);
-                g.DrawImage(img, 0, 0, sourceRect, GraphicsUnit.Pixel);
+                g.DrawImage(img, new Rectangle(0, 0, sourceRect.Width, sourceRect.Height), sourceRect, GraphicsUnit.Pixel);
             }
             scanArea.SetResolution(96, 96); //make sure DPI doesn't affect OCR results
 

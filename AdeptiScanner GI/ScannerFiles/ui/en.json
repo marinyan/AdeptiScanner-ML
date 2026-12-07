@@ -2,6 +2,7 @@
   "id": "en", "displayName": "English",
   "controls": {
     "gameLanguageLabel": "Game language:", "uiLanguageLabel": "Scanner language:", "diagnosticsLabel": "Save OCR diagnostics",
+    "captureArtifactMissingTitle": "Artifact area not found", "captureArtifactMissing": "Artifact details were not found. Select an artifact so its details panel is visible, then capture again.",
     "btn_capture": "Capture", "btn_OCR": "Read Stats", "label_full": "Full",
     "checkbox_OCRcapture": "Capture on read", "checkbox_saveImages": "Save images",
     "button_auto": "Start Auto", "button_softCancel": "Stop after processing",

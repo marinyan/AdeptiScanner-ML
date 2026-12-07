@@ -15,7 +15,7 @@ If an upstream game-data update adds a key absent from the selected Japanese pac
 | Game language | Data coverage in bundled file | OCR model | Validation |
 | --- | --- | --- | --- |
 | English | 61 sets, 116 characters, 232 weapons | Existing `genshin` | Dictionary and GOOD regression tests pass; original in-game behavior not rerun here |
-| Japanese | Same GOOD keys | `jpn` from tessdata_fast | Dictionary, normalization, legal-value and GOOD tests pass; synthetic Japanese set image resolves to a GOOD key; actual Genshin screenshots and automation remain unverified |
+| Japanese | Same GOOD keys | `jpn` from tessdata_fast | Dictionary, normalization, legal-value and GOOD tests pass; a saved Japanese screenshot detects its panel, but its newer set and character are unsupported by the bundled data; live capture and automation remain unverified |
 
 No other language pack is bundled. The UI lists only packs whose model files are present. An additional pack must be tested before claiming support.
 
@@ -39,12 +39,14 @@ With a saved screenshot, select the correct Game language and hold Shift when cl
 
 ## Actual game validation
 
-No Japanese game screenshots or running Genshin environment were available for this change. These checks remain open:
+A user-supplied 2559×1599 Japanese screenshot was replayed locally. Fullscreen game bounds and the artifact panel were detected; the panel was `(1801,176,545,1247)`. Its 5-star flower and HP +20 main stat were read, but the screenshot contains the version 7.0 `炉炎溶錬の心` set and `オデット`, absent from the bundled Luna VII game data. It was therefore rejected as invalid and not exported. The image is not included in this repository because it contains the user's account identifier. This is one saved-image check, not a live capture or automated inventory run. Remaining checks:
 
 - Test artifact name wrapping, color-region anchors, slot/main stat, multiline set and character labels at 1600x900 and other supported resolutions.
 - Compare manual and automatic scans for 5-star +0 with three and four initial substats, a fourth unactivated substat, +4 through +20, lock and equipment state, and weapons.
 - Inspect rejected results and diagnostics, correct OCR/region parameters from evidence, and compare GOOD output of the same item in English and Japanese.
 - Benchmark scan speed and memory against the English baseline. No game run or performance measurement is claimed here.
+
+Fullscreen and borderless images no longer require a white Windows title bar when an artifact details panel is visible. The detector returns an empty result for a missing panel instead of indexing past the edge. Image crops use pixel-sized destination rectangles so high-DPI saved screenshots are not rescaled. Regression tests cover a blank frame and a synthetic 144-DPI borderless frame. Live capture on the user's display and other resolutions still need verification.
 
 ## Build and release
 

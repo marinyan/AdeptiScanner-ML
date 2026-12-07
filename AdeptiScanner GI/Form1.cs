@@ -1041,8 +1041,14 @@ namespace AdeptiScanner_GI
                 try
                 {
                     tmpArtifactArea = ImageProcessing.findArtifactArea(img_Raw, tmpGameArea.Value);
-                    if (tmpArtifactArea.Value.Width == 0 || tmpArtifactArea.Value.Height == 0)
-                        throw new Exception("Detected artifact are has width or height 0");
+                    if (tmpArtifactArea == Rectangle.Empty)
+                    {
+                        MessageBox.Show(UiLocalization.Label("captureArtifactMissing",
+                            "Artifact details were not found. Select an artifact so its details panel is visible, then capture again."),
+                            UiLocalization.Label("captureArtifactMissingTitle", "Artifact area not found"),
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        ArtifactAreaCaptured = false;
+                    }
                 }
                 catch (Exception exc)
                 {
@@ -1080,7 +1086,7 @@ namespace AdeptiScanner_GI
                     Bitmap gameImg = new Bitmap(tmpGameArea.Value.Width, tmpGameArea.Value.Height);
                     using (Graphics g = Graphics.FromImage(gameImg))
                     {
-                        g.DrawImage(img_Raw, 0, 0, tmpGameArea.Value, GraphicsUnit.Pixel);
+                        g.DrawImage(img_Raw, new Rectangle(0, 0, tmpGameArea.Value.Width, tmpGameArea.Value.Height), tmpGameArea.Value, GraphicsUnit.Pixel);
                     }
                     gameImg.Save(Path.Join(Database.appDir, "images", "GenshinGameArea_" + timestamp + ".png"));
                 }
@@ -1090,7 +1096,7 @@ namespace AdeptiScanner_GI
                     Bitmap artifactImg = new Bitmap(tmpArtifactArea.Value.Width, tmpArtifactArea.Value.Height);
                     using (Graphics g = Graphics.FromImage(artifactImg))
                     {
-                        g.DrawImage(img_Raw, 0, 0, tmpArtifactArea.Value, GraphicsUnit.Pixel);
+                        g.DrawImage(img_Raw, new Rectangle(0, 0, tmpArtifactArea.Value.Width, tmpArtifactArea.Value.Height), tmpArtifactArea.Value, GraphicsUnit.Pixel);
                     }
                     artifactImg.Save(Path.Join(Database.appDir, "images", "GenshinArtifactArea_" + timestamp + ".png"));
                 }
@@ -1101,7 +1107,7 @@ namespace AdeptiScanner_GI
                 image_preview.Image = new Bitmap(tmpArtifactArea.Value.Width, tmpArtifactArea.Value.Height);
                 using (Graphics g = Graphics.FromImage(image_preview.Image))
                 {
-                    g.DrawImage(img_Raw, 0, 0, tmpArtifactArea.Value, GraphicsUnit.Pixel);
+                    g.DrawImage(img_Raw, new Rectangle(0, 0, tmpArtifactArea.Value.Width, tmpArtifactArea.Value.Height), tmpArtifactArea.Value, GraphicsUnit.Pixel);
                 }
             }
         }
