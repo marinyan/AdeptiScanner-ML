@@ -60,6 +60,7 @@ LanguagePack.Activate(scannerRoot, "ja");
 Database.GenerateFilters();
 UiLocalization.Initialize(scannerRoot, "ja");
 Check(UiLocalization.Current.Controls["btn_OCR"] == "読み取る", "Japanese scanner UI resource");
+Check(UiLocalization.Available(scannerRoot).First(x => x.Id == "en").Controls.Keys.All(UiLocalization.Current.Controls.ContainsKey), "Japanese UI resource coverage");
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "GladiatorsFinale" && x.Text == "剣闘士のフィナーレ"), "Japanese set dictionary");
 Check(Database.ArtifactNames.Count == 289 && Database.ArtifactNames.Any(x => x.SetKey == "GladiatorsFinale" && x.SlotKey == "flower" && x.Text == "剣闘士の未練"), "Japanese artifact piece names");
 Check(Database.WeaponNames.Any(x => x.Key == "AlleyHunter" && x.Text == "ダークアレイの狩人"), "Japanese weapon dictionary");

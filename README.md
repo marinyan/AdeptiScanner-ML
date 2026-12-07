@@ -2,6 +2,8 @@
 
 This fork adds language packs to AdeptiScanner-GI. The original instructions below still apply to capture, automatic scanning and GOOD export.
 
+The upstream download link in the original instructions below is for AdeptiScanner-GI and does not contain this fork's language packs. Build this branch with the release command in [the development guide](docs/MULTILANGUAGE.md#build-and-release) until a separate AdeptiScanner-ML release is published.
+
 ## Game language and scanner language
 
 The **Advanced** tab has independent **Game language** and **Scanner language** selectors. Choose the language shown in Genshin under Game language; changing either selector saves the setting and restarts the scanner. Existing `settings.json` files without these fields default to English for both. Japanese is labelled **unverified on actual game screens** until a screenshot test corpus and in-game run are completed. Only English and Japanese packs are included. Other languages are not shown as supported.
