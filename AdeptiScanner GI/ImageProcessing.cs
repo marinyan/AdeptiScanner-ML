@@ -999,7 +999,7 @@ namespace AdeptiScanner_GI
             return OCRRow(img, start, stop, dummy, out _, out _, out rawText, prevRaw, saveImages, tessEngine);
         }
 
-        private static string? ReadMainStatLabelFromOriginal(Bitmap? originalImage, Rectangle? originalArea,
+        private static string ReadMainStatLabelFromOriginal(Bitmap originalImage, Rectangle? originalArea,
             int start, int stop, TesseractEngine tessEngine)
         {
             LanguagePack pack = LanguagePack.Current;
@@ -1037,7 +1037,7 @@ namespace AdeptiScanner_GI
             return exactLabels.Count >= 2 && exactLabels.Distinct().Count() == 1 ? exactLabels[0] : null;
         }
 
-        private static bool OriginalLevelConfirms(Bitmap? originalImage, Rectangle? originalArea,
+        private static bool OriginalLevelConfirms(Bitmap originalImage, Rectangle? originalArea,
             int start, int stop, int expectedLevel, TesseractEngine tessEngine)
         {
             if (originalImage == null || stop <= start)
@@ -1062,7 +1062,7 @@ namespace AdeptiScanner_GI
         /// </summary>
         /// <param name="img">Image of artifact area, filtered</param>
         /// <param name="rows">Filter results per row</param>
-        public static Artifact getArtifacts(Bitmap img, int[] rows, bool saveImages, TesseractEngine tessEngine, bool locked, bool astralMark, bool elixirCrafted, int rarity, Rectangle typeMainArea, Rectangle levelArea, Rectangle subArea, Rectangle setArea, Rectangle charArea, Bitmap? originalImage = null, Rectangle? originalArea = null)
+        public static Artifact getArtifacts(Bitmap img, int[] rows, bool saveImages, TesseractEngine tessEngine, bool locked, bool astralMark, bool elixirCrafted, int rarity, Rectangle typeMainArea, Rectangle levelArea, Rectangle subArea, Rectangle setArea, Rectangle charArea, Bitmap originalImage = null, Rectangle? originalArea = null)
         {
             //get all potential text rows
             List<Tuple<int, int>> textRows = new List<Tuple<int, int>>();
@@ -1135,7 +1135,7 @@ namespace AdeptiScanner_GI
                     i++;
                     break;
                 }
-                string? rereadLabel = ReadMainStatLabelFromOriginal(originalImage, originalArea,
+                string rereadLabel = ReadMainStatLabelFromOriginal(originalImage, originalArea,
                     previousRowStart, previousRowStop, tessEngine);
                 if (rereadLabel != null)
                 {
