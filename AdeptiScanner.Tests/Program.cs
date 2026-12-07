@@ -1,6 +1,7 @@
 using AdeptiScanner_GI;
 using Newtonsoft.Json.Linq;
 using Tesseract;
+using System.Drawing;
 
 static void Check(bool value, string name)
 {
@@ -53,14 +54,33 @@ Check(!enEnhanced.IsInvalid(), "Enhanced artifact roll validation");
 Artifact invalid = MakeArtifact(0, false, false);
 invalid.main = Database.rarityData[4].MainStats.First(x => x.StatKey == "atk" && x.Level == 0);
 Check(invalid.IsInvalid(), "Illegal slot-main-stat rejected");
+Check(Artifact.fromGOODArtifact(new JObject { ["rarity"] = 0 }) == null, "Invalid rarity rejected without exception");
 LanguagePack.Activate(scannerRoot, "ja");
 Database.GenerateFilters();
+UiLocalization.Initialize(scannerRoot, "ja");
+Check(UiLocalization.Current.Controls["btn_OCR"] == "読み取る", "Japanese scanner UI resource");
 Check(Database.rarityData[4].Sets.Any(x => x.Key == "GladiatorsFinale" && x.Text == "剣闘士のフィナーレ"), "Japanese set dictionary");
 Check(Database.WeaponNames.Any(x => x.Key == "AlleyHunter" && x.Text == "ダークアレイの狩人"), "Japanese weapon dictionary");
 Check(Database.rarityData[4].MainStats.Any(x => x.StatKey == "critRate_" && x.Level == 20 && x.Text.Contains("%")), "Japanese decimal percentage");
 Check(JToken.DeepEquals(enGood, MakeArtifact(0, false, false).toGOODArtifact()), "English and Japanese GOOD equivalence");
 using (var engine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel))
+{
     Check(engine != null, "Japanese OCR model loads");
+    using var bitmap = new Bitmap(700, 90);
+    using (var graphics = Graphics.FromImage(bitmap))
+    {
+        graphics.Clear(Color.White);
+        using var font = new Font("Yu Gothic", 32, FontStyle.Regular, GraphicsUnit.Pixel);
+        graphics.DrawString("剣闘士のフィナーレ", font, Brushes.Black, 12, 8);
+    }
+    using var page = engine.Process(bitmap, PageSegMode.SingleLine);
+    string ocrText = page.GetText().Trim();
+    Check(ocrText.Length > 0, "Japanese synthetic OCR returns text");
+    Database.FindClosestMatch(ocrText, Database.rarityData[4].Sets, out ArtifactSetData? ocrSet, out int ocrDistance);
+    Check(ocrSet.HasValue && ocrSet.Value.Key == "GladiatorsFinale" &&
+        LanguagePack.Current.AcceptMatch(ocrText, ocrSet.Value.Text, ocrDistance, 5),
+        "Japanese synthetic set OCR matches GOOD key");
+}
 string fixtureRoot = Path.Combine(Path.GetTempPath(), "adepti-lang-test-" + Guid.NewGuid().ToString("N"));
 try
 {

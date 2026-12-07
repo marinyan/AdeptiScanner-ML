@@ -208,6 +208,8 @@ namespace AdeptiScanner_GI
             {
                 return null;
             }
+            if (res.rarity < 1 || res.rarity > 5)
+                return null;
             Database rarityDb = Database.rarityData[res.rarity - 1];
             if (GOODArtifact.ContainsKey("setKey"))
             {
@@ -394,7 +396,7 @@ namespace AdeptiScanner_GI
         public bool IsInvalid()
         {
             // null on mandatory values
-            if (rarity < 0 || rarity > 5 || piece == null || main == null || subs == null || set == null)
+            if (rarity < 1 || rarity > 5 || piece == null || main == null || subs == null || set == null)
             {
                 return true;
             }

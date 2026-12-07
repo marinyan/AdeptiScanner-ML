@@ -15,7 +15,7 @@ If an upstream game-data update adds a key absent from the selected Japanese pac
 | Game language | Data coverage in bundled file | OCR model | Validation |
 | --- | --- | --- | --- |
 | English | 61 sets, 116 characters, 232 weapons | Existing `genshin` | Dictionary and GOOD regression tests pass; original in-game behavior not rerun here |
-| Japanese | Same GOOD keys | `jpn` from tessdata_fast | Dictionary, normalization, legal-value and GOOD tests pass; model loads; actual Genshin screenshots and automation remain unverified |
+| Japanese | Same GOOD keys | `jpn` from tessdata_fast | Dictionary, normalization, legal-value and GOOD tests pass; synthetic Japanese set image resolves to a GOOD key; actual Genshin screenshots and automation remain unverified |
 
 No other language pack is bundled. The UI lists only packs whose model files are present. An additional pack must be tested before claiming support.
 
