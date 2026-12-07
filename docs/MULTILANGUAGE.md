@@ -1,0 +1,66 @@
+# Multilingual scanner architecture
+
+## What changed
+
+The original Windows/.NET 8 scanner uses Tesseract 5.2 with one `genshin.traineddata` model. `ImageProcessing.cs` finds UI regions from colors and then segments text into rows. Its former logic skipped one leading artifact-name row, used fixed edit-distance thresholds, and used English spellings from `ArtifactInfo.json`. `Database.cs` generated finite dictionaries from English display names. `Form1.cs` initialized all OCR engines with `genshin`. `Artifact.cs` and `Weapon.cs` convert recognized records to GOOD. `WeaponDataParser` updates weapon and Enka data from local Genshin Optimizer and Enka repositories; the in-app updater replaces `ArtifactInfo.json` from upstream. The original source contains no automated test project. Build with `dotnet build "AdeptiScanner GI.sln" -c Release`.
+
+`LanguagePack.cs` loads `ScannerFiles/languages/<id>.json` before dictionary generation. Each pack maps GOOD keys to local display names for slots, stats, sets, characters and weapons. It also selects the OCR model, row segmentation mode, row padding, number separators, equipment/unactivated text, normalization replacements and match similarity threshold. `Database` generates the same record types and GOOD keys for every pack. `ImageProcessing` uses the selected OCR model and pack parameters. It checks unique best matches and rejects tied candidates. Unicode NFKC normalizes full-width characters; decimal points remain significant. `Artifact.IsInvalid` checks rarity/level/roll totals, unique substats and valid slot/main-stat pairs. The original capture and mouse automation are unchanged.
+
+`UiLocalization.cs` applies `ScannerFiles/ui/<id>.json` to named WinForms controls. Game and scanner language selections are separate keys in `settings.json`. Existing settings default to `en`. Switching language restarts the program so all OCR worker engines and dictionaries are built consistently. Status and error messages in code are still partly English; the main static controls and dialogs are translated. GOOD JSON field names and keys are unchanged.
+
+If an upstream game-data update adds a key absent from the selected Japanese pack, that new entry is omitted from OCR candidates until the pack is regenerated. The English pack may use the English name in `ArtifactInfo.json` for a missing key. This avoids startup failure and avoids presenting unknown Japanese entries as recognized. The existing in-app data updater remains available.
+
+## Supported and verified
+
+| Game language | Data coverage in bundled file | OCR model | Validation |
+| --- | --- | --- | --- |
+| English | 61 sets, 116 characters, 232 weapons | Existing `genshin` | Dictionary and GOOD regression tests pass; original in-game behavior not rerun here |
+| Japanese | Same GOOD keys | `jpn` from tessdata_fast | Dictionary, normalization, legal-value and GOOD tests pass; model loads; actual Genshin screenshots and automation remain unverified |
+
+No other language pack is bundled. The UI lists only packs whose model files are present. An additional pack must be tested before claiming support.
+
+## Data generation and adding a language
+
+`tools/Generate-LanguagePacks.ps1` builds packs from the existing `ArtifactInfo.json` and Genshin Optimizer's locale files. The English pack is generated from the original display names. For other locales the generator uses `statKey_gen.json`, `artifactNames_gen.json`, `charNames_gen.json` and `weapon_<GOOD-key>_gen.json`. Missing names fail generation. This version was generated from Genshin Optimizer revision `39eccbe92791c5ca4f43d52dbfc91c93378f6bd0`.
+
+1. Add a language entry to `tools/language-config.json` with ID, OCR model, row and number rules, prefix/suffix, five slot names and honest verification status. No scanner C# change is needed.
+2. Put the locale source under `libs/gi/dm-localization/assets/locales/<id>` in a local Genshin Optimizer checkout. If a locale uses different UI text or different stat names, verify them against screenshots before release.
+3. Put `<model>.traineddata` in `AdeptiScanner GI/ScannerFiles/tessdata`; review the model's redistribution license. Add an optional `ScannerFiles/ui/<id>.json` for the scanner's own UI.
+4. Run `./tools/Generate-LanguagePacks.ps1 -GenshinOptimizerRoot C:\path\to\genshin-optimizer`. Re-run after `WeaponDataParser` updates `ArtifactInfo.json`, and ship the resulting pack with the data update. The runtime intentionally skips untranslated new entries rather than guessing.
+5. Build and run `dotnet run --project AdeptiScanner.Tests -c Release -- "AdeptiScanner GI/ScannerFiles"`, then carry out real screenshot and game tests.
+
+The source game data remains `ArtifactInfo.json`. Adding a pack never changes the GOOD schema or the export and import methods.
+
+## Diagnostics and replay
+
+The Advanced checkbox **Save OCR diagnostics** records cropped text-row PNGs and a local JSONL file with raw OCR text, normalized text, top dictionary candidates, selected candidate, edit distance, Tesseract mean confidence and a reason when no candidate is available. This is off by default. Field validation may reject a candidate after the row record says it was a candidate. The images contain only OCR rows, not whole screenshots. Existing **Save images** can store larger images when explicitly enabled.
+
+With a saved screenshot, select the correct Game language and hold Shift when clicking **Read Stats**; choose the image in the file dialog. This uses the same recognition path as live manual scanning, without launching Genshin. The screenshot must show the artifact/weapon details area in the same form expected by the original scanner.
+
+## Actual game validation
+
+No Japanese game screenshots or running Genshin environment were available for this change. These checks remain open:
+
+- Test artifact name wrapping, color-region anchors, slot/main stat, multiline set and character labels at 1600x900 and other supported resolutions.
+- Compare manual and automatic scans for 5-star +0 with three and four initial substats, a fourth unactivated substat, +4 through +20, lock and equipment state, and weapons.
+- Inspect rejected results and diagnostics, correct OCR/region parameters from evidence, and compare GOOD output of the same item in English and Japanese.
+- Benchmark scan speed and memory against the English baseline. No game run or performance measurement is claimed here.
+
+## Build and release
+
+On Windows with .NET 8 SDK, run:
+
+```powershell
+dotnet build 'AdeptiScanner GI.sln' -c Release
+dotnet run --project 'AdeptiScanner.Tests/AdeptiScanner.Tests.csproj' -c Release -- 'AdeptiScanner GI/ScannerFiles'
+dotnet publish 'AdeptiScanner GI/AdeptiScanner GI.csproj' -c Release -r win-x64 --self-contained false -o publish/win-x64
+```
+
+Include the whole publish directory, especially `ScannerFiles/ArtifactInfo.json`, `languages`, `ui`, `tessdata` and license files. Test the packaged executable on a clean Windows machine before calling it a release.
+
+## License and provenance
+
+- The original scanner's `APACHE-2-LICENSE.txt` and `NOTICE.txt` remain. The upstream README attributes its existing `genshin.traineddata` to another scanner's author, but does not identify a model-specific redistribution license; that provenance remains unresolved. The file is retained unchanged.
+- Translations generated from [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer) carry its MIT notice in `GO-TRANSLATIONS-LICENSE.txt`.
+- New `jpn.traineddata` comes from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) under Apache-2.0. Its license is copied to `ScannerFiles/tessdata/TESSDATA-FAST-LICENSE.txt`. SHA-256: `1F5DE9236D2E85F5FDF4B3C500F2D4926F8D9449F28F5394472D9E8D83B91B4D`.
+- The original program's Enka import and data generator were not altered and retain their upstream dependencies and attribution.

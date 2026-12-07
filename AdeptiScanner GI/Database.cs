@@ -2,6 +2,7 @@
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -62,9 +63,8 @@ namespace AdeptiScanner_GI
 
     #endregion
 
-    class Database
+    public class Database
     {
-        private static System.Globalization.CultureInfo culture = new System.Globalization.CultureInfo("en-GB", false);
         public static string appDir = Path.Join(Application.StartupPath, "ScannerFiles");
         public static string appdataPath = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AdeptiScanner");
         public static string programVersion = "3.0.0";
@@ -79,6 +79,7 @@ namespace AdeptiScanner_GI
 
         public static Dictionary<int, string> CharacterNames = new Dictionary<int, string>();
         public static Dictionary<string, string> SkillTypes = new Dictionary<string, string>();
+        private static readonly ConcurrentDictionary<string, string> NormalizedCandidates = new();
 
 
 
@@ -102,10 +103,11 @@ namespace AdeptiScanner_GI
         {
             // Levenshtein Distance determines how many character changes it takes to form a known result
             // For more info see: https://en.wikipedia.org/wiki/Levenshtein_distance
-            s = s.ToLower();
-            t = t.ToLower();
-            s = Regex.Replace(s, @"[+,.: ]", "");
-            t = Regex.Replace(t, @"[+,.: ]", "");
+            return LevenshteinDistanceNormalized(LanguagePack.Current.Normalize(s), LanguagePack.Current.Normalize(t));
+        }
+
+        private static int LevenshteinDistanceNormalized(string s, string t)
+        {
             int n = s.Length;
             int m = t.Length;
             int[,] d = new int[n + 1, m + 1];
@@ -160,16 +162,24 @@ namespace AdeptiScanner_GI
             string lowest = "ERROR";
             dist = 9999;
             result = null;
+            string normalizedRaw = LanguagePack.Current.Normalize(rawText);
 
             for (int i = 0; i < validText.Count; i++)
             {
                 string validWord = validText[i].GetPlainText();
-                int val = LevenshteinDistance(validWord, rawText);
+                string normalizedCandidate = NormalizedCandidates.GetOrAdd(validWord, LanguagePack.Current.Normalize);
+                int val = LevenshteinDistanceNormalized(normalizedCandidate, normalizedRaw);
                 if (val < dist)
                 {
                     result = validText[i];
                     dist = val;
                     lowest = validWord;
+                }
+                else if (val == dist && (!result.HasValue || !validText[i].Equals(result.Value)))
+                {
+                    // Equal scoring different words cannot be selected safely.
+                    result = null;
+                    lowest = "ERROR";
                 }
             }
             return lowest;
@@ -189,11 +199,12 @@ namespace AdeptiScanner_GI
                     for (int i = 0; i < statValues.Count; i++) 
                     { 
                         double statValue = statValues[i];
-                        string text = statName + statValue.ToString("N0", culture);
-                        if (statName.Contains("%"))
+                        string localizedName = LanguagePack.Current.Name(LanguagePack.Current.Stats, statKey, statName.TrimEnd('%'));
+                        if (localizedName == null) continue;
+                        string text = localizedName + LanguagePack.Current.FormatNumber(statValue, 0);
+                        if (statKey.EndsWith("_"))
                         {
-                            text = statName + statValue.ToString("N1", culture);
-                            text = text.Replace("%", "") + "%";
+                            text = localizedName + LanguagePack.Current.FormatNumber(statValue, 1) + "%";
                         }
                         MainStats.Add( new ArtifactMainStatData(text, statKey, statValue, i));
                         //Console.WriteLine(text + " ---- " + statValue);
@@ -210,6 +221,8 @@ namespace AdeptiScanner_GI
                 {
                     string statName = statNameTup.Key;
                     string statKey = statNameTup.Value.ToObject<string>();
+                    string localizedName = LanguagePack.Current.Name(LanguagePack.Current.Stats, statKey, statName.TrimEnd('%'));
+                    if (localizedName == null) continue;
                     List<int> baserolls = new List<int>();
                     List<(int Value, int Rolls)> rolls = new();
                     foreach (double statValue in substat["rolls"].ToObject<List<double>>())
@@ -240,12 +253,11 @@ namespace AdeptiScanner_GI
                         int value_int = roll.Value;
                         int rollCount = roll.Rolls;
                         double value = value_int / 100.0 + 0.001;
-                        string text = statName + value.ToString("N0", culture);
-                        if (statName.Contains("%"))
+                        string text = localizedName + LanguagePack.Current.FormatNumber(value, 0);
+                        if (statKey.EndsWith("_"))
                         {
-                            text = statName + value.ToString("N1", culture);
+                            text = localizedName + LanguagePack.Current.FormatNumber(value, 1) + "%";
                             value = Math.Round(value, 1);
-                            text = text.Replace("%", "") + "%";
                         } else
                         {
                             value = Math.Round(value, 0);
@@ -277,7 +289,7 @@ namespace AdeptiScanner_GI
                         Substats.Add(new ArtifactSubStatData(text, statKey, value, minRolls, maxRolls, false));
                         if (minRolls == 1 && maxRolls == 1)
                         {
-                            Substats.Add(new ArtifactSubStatData(text + "(unactivated)", statKey, value, minRolls, maxRolls, true));
+                            Substats.Add(new ArtifactSubStatData(text + LanguagePack.Current.UnactivatedSuffix, statKey, value, minRolls, maxRolls, true));
                         }
                     }
                 }
@@ -292,7 +304,8 @@ namespace AdeptiScanner_GI
                 {
                     string statName = statNameTup.Key;
                     string statKey = statNameTup.Value.ToObject<string>();
-                    string text = statName + "";
+                    string text = LanguagePack.Current.Name(LanguagePack.Current.Sets, statKey, statName);
+                    if (text == null) continue;
                     Sets.Add(new ArtifactSetData(text, statKey));
                 }
             }
@@ -306,7 +319,9 @@ namespace AdeptiScanner_GI
                 {
                     string statName = statNameTup.Key;
                     string statKey = statNameTup.Value.ToObject<string>();
-                    string text = "Equipped: " + statName;
+                    string name = LanguagePack.Current.Name(LanguagePack.Current.Characters, statKey, statName);
+                    if (name == null) continue;
+                    string text = LanguagePack.Current.EquippedPrefix + name;
                     Characters.Add(new CharacterNameData(text, statKey));
                     //Console.WriteLine(text);
                 }
@@ -321,7 +336,8 @@ namespace AdeptiScanner_GI
                 {
                     string statName = statNameTup.Key;
                     string statKey = statNameTup.Value.ToObject<string>();
-                    string text = statName;
+                    string text = LanguagePack.Current.Name(LanguagePack.Current.Pieces, statKey, statName);
+                    if (text == null) continue;
                     Pieces.Add(new PieceData(text, statKey));
                     //Console.WriteLine(text);
                 }
@@ -348,7 +364,8 @@ namespace AdeptiScanner_GI
         {
             foreach (JObject weapon in weapons)
             {
-                string name = weapon["name"].ToObject<string>();
+                string name = LanguagePack.Current.Name(LanguagePack.Current.Weapons, weapon["key"].ToObject<string>(), weapon["name"].ToObject<string>());
+                if (name == null) continue;
                 string key = weapon["key"].ToObject<string>();
                 int rarity = weapon["rarity"].ToObject<int>();
                 WeaponNameData nameData = new WeaponNameData(name, key, rarity);
@@ -373,6 +390,12 @@ namespace AdeptiScanner_GI
         /// </summary>
         public static void GenerateFilters()
         {
+            NormalizedCandidates.Clear();
+            Pieces.Clear();
+            Characters.Clear();
+            ArtifactLevels.Clear();
+            WeaponNames.Clear();
+            WeaponLevels.Clear();
             for (int i = 0; i < rarityData.Length; i++)
             {
                 rarityData[i] = new Database();
@@ -465,7 +488,7 @@ namespace AdeptiScanner_GI
                 if (Characters[i].Key == GOODName)
                 {
                     Characters.RemoveAt(i);
-                    Characters.Insert(i, new CharacterNameData("Equipped: " + displayName, GOODName));
+                    Characters.Insert(i, new CharacterNameData(LanguagePack.Current.EquippedPrefix + displayName, GOODName));
                     break;
                 }
             }

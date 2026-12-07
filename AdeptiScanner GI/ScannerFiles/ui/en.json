@@ -1,0 +1,33 @@
+{
+  "id": "en", "displayName": "English",
+  "controls": {
+    "gameLanguageLabel": "Game language:", "uiLanguageLabel": "Scanner language:", "diagnosticsLabel": "Save OCR diagnostics",
+    "btn_capture": "Capture", "btn_OCR": "Read Stats", "label_full": "Full",
+    "checkbox_OCRcapture": "Capture on read", "checkbox_saveImages": "Save images",
+    "button_auto": "Start Auto", "button_softCancel": "Stop after processing",
+    "button_hardCancel": "Stop now", "button_resume": "Resume Auto",
+    "button_export": "Export Results", "label_traveler": "Traveler Name:",
+    "label_wanderer": "Wanderer Name:", "checkbox_weaponMode": "Weapon mode",
+    "checkBox_readHotkey": "Read hotkey (P)", "tabPage4": "Characters",
+    "tabPage3": "Advanced", "tabPage1": "Export Filters",
+    "button_checkUpdateManual": "Check for updates", "button_loadArtifacts": "Load Artifact File",
+    "button_resetSettings": "Remove Saved Settings", "label_clicksleepwait": "Click delay",
+    "label_recheckwait": "Recheck delay", "label_scrollsleepwait": "Scroll delay",
+    "label_scrolltestwait": "Scroll test delay", "checkBox_updateData": "Data Update Check",
+    "checkBox_ProcessHandleFeatures": "Process handle features", "checkBox_updateVersion": "Version Update Check",
+    "checkBox_exportEquipped": "Always include equipped", "checkbox_exportTemplate": "Use template",
+    "btn_Clear": "Clear results", "label_maxraritytext": "Max rarity:",
+    "label_filterheadline": "Export filters", "label_maxleveltext": "Max level:",
+    "label_minleveltext": "Min level:", "checkBox_exportEquipStatus": "Export equip status",
+    "label_minraritytext": "Min rarity:", "label_Title": "Fetch characters via enka.network",
+    "btn_Fetch": "Fetch", "label_remainingChars": "Missing characters known from scan:",
+    "label_AutoUpdateQuestion": "Do you want to check for updates automatically?",
+    "button_AllUpdates": "Yes, version and game data", "button_DataOnly": "Game data only",
+    "button_VersionOnly": "Scanner version only", "button_NoUpdates": "No, do not check for updates",
+    "label_UpdateChangeLater": "(This can be changed later under Advanced)",
+    "button_ignoreVersionPermanent": "Skip update", "button_ignoreVersionTemporary": "Ignore for now",
+    "button_OpenRelease": "Open on GitHub", "label_versionUpdate": "New Scanner Update available:",
+    "button_ignoreDataPermanent": "Skip update", "button_ignoreDataTemporary": "Ignore for now",
+    "button_updateData": "Install and restart", "label_dataUpdate": "New Data Update available:"
+  }
+}

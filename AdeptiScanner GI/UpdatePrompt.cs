@@ -19,6 +19,7 @@ namespace AdeptiScanner_GI
         public UpdatePrompt(string versionTitle, string versionBody, string dataTitle, string dataBody)
         {
             InitializeComponent();
+            UiLocalization.Apply(this);
             this.versionTitle = versionTitle;
             this.dataTitle = dataTitle;
             this.dataBody = dataBody;

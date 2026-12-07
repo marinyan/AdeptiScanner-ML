@@ -1,0 +1,33 @@
+{
+  "id": "ja", "displayName": "日本語",
+  "controls": {
+    "gameLanguageLabel": "原神の表示言語:", "uiLanguageLabel": "スキャナーの表示言語:", "diagnosticsLabel": "OCR 診断を保存",
+    "btn_capture": "画面取得", "btn_OCR": "読み取る", "label_full": "満杯",
+    "checkbox_OCRcapture": "読み取り時に取得", "checkbox_saveImages": "画像を保存",
+    "button_auto": "自動スキャン開始", "button_softCancel": "処理後に停止",
+    "button_hardCancel": "すぐ停止", "button_resume": "自動スキャン再開",
+    "button_export": "結果を出力", "label_traveler": "旅人の名前:",
+    "label_wanderer": "放浪者の名前:", "checkbox_weaponMode": "武器モード",
+    "checkBox_readHotkey": "読み取りキー (P)", "tabPage4": "キャラクター",
+    "tabPage3": "詳細設定", "tabPage1": "出力フィルター",
+    "button_checkUpdateManual": "更新を確認", "button_loadArtifacts": "聖遺物ファイルを読み込む",
+    "button_resetSettings": "保存した設定を削除", "label_clicksleepwait": "クリック待機時間",
+    "label_recheckwait": "再確認待機時間", "label_scrollsleepwait": "スクロール待機時間",
+    "label_scrolltestwait": "スクロール確認時間", "checkBox_updateData": "データの更新を確認",
+    "checkBox_ProcessHandleFeatures": "プロセスハンドル機能", "checkBox_updateVersion": "本体の更新を確認",
+    "checkBox_exportEquipped": "装備中を常に含める", "checkbox_exportTemplate": "テンプレートを使用",
+    "btn_Clear": "結果を消去", "label_maxraritytext": "最大レア度:",
+    "label_filterheadline": "出力フィルター", "label_maxleveltext": "最大レベル:",
+    "label_minleveltext": "最小レベル:", "checkBox_exportEquipStatus": "装備状態を出力",
+    "label_minraritytext": "最小レア度:", "label_Title": "enka.network からキャラクターを取得",
+    "btn_Fetch": "取得", "label_remainingChars": "スキャンで確認済みの未取得キャラクター:",
+    "label_AutoUpdateQuestion": "更新を自動で確認しますか？",
+    "button_AllUpdates": "本体とゲームデータを確認", "button_DataOnly": "ゲームデータのみ",
+    "button_VersionOnly": "本体のみ", "button_NoUpdates": "自動確認しない",
+    "label_UpdateChangeLater": "（詳細設定から後で変更できます）",
+    "button_ignoreVersionPermanent": "更新をスキップ", "button_ignoreVersionTemporary": "今回は無視",
+    "button_OpenRelease": "GitHub で開く", "label_versionUpdate": "本体の更新があります:",
+    "button_ignoreDataPermanent": "更新をスキップ", "button_ignoreDataTemporary": "今回は無視",
+    "button_updateData": "インストールして再起動", "label_dataUpdate": "ゲームデータの更新があります:"
+  }
+}

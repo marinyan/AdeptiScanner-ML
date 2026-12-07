@@ -1,4 +1,21 @@
-# AdeptiScanner-GI
+# AdeptiScanner-ML (MultiLanguage)
+
+This fork adds language packs to AdeptiScanner-GI. The original instructions below still apply to capture, automatic scanning and GOOD export.
+
+## Game language and scanner language
+
+The **Advanced** tab has independent **Game language** and **Scanner language** selectors. Choose the language shown in Genshin under Game language; changing either selector saves the setting and restarts the scanner. Existing `settings.json` files without these fields default to English for both. Japanese is labelled **unverified on actual game screens** until a screenshot test corpus and in-game run are completed. Only English and Japanese packs are included. Other languages are not shown as supported.
+
+The Japanese pack includes translated names for the 61 artifact sets, 116 characters and 232 weapons in the bundled `ArtifactInfo.json`, plus stat and slot labels. It uses Tesseract's Japanese model. GOOD keys stay language independent. A scan that cannot confidently identify an item is rejected instead of being exported with a guessed key.
+
+For analysis, enable **Save OCR diagnostics** in Advanced. Cropped OCR rows and `ocr.jsonl` are written locally to `ScannerFiles/diagnostics`; the scanner does not upload these files. You can replay a saved screenshot without starting Genshin: hold **Shift** while pressing **Read Stats**, select a screenshot, and inspect the result. This path uses the current Game language setting. See [multilingual development and validation](docs/MULTILANGUAGE.md) for known limitations, tests, adding packs and release builds.
+
+### 日本語版原神での確認
+
+1. 詳細設定で「原神の表示言語」を「日本語（実機未検証）」にします。スキャナーの表示言語は別に選べます。
+2. 原神の画面を従来の手順でキャプチャーします。まずは手動で、未強化 3 枠・4 枠、強化済み、装備中、ロックありの聖遺物と武器を確認してください。
+3. 誤認識時は「OCR 診断を保存」を有効にし、`ScannerFiles/diagnostics` の対象行画像とログを確認してください。保存済み画像は Shift +「読み取る」で再読み取りできます。
+4. GOOD 出力のキー、レベル、サブステータス、装備先、ロック状態をゲーム画面と照合してください。未検証の実機精度については [検証項目](docs/MULTILANGUAGE.md#actual-game-validation) を参照してください。
 OCR-based inventory scanner for Genshin Impact, with both a manual and automatic mode.
 
 ### _Please read instructions below before using. Download link for the latest version can be found [here](https://github.com/D1firehail/AdeptiScanner-GI/releases)_
