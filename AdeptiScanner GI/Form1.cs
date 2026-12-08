@@ -593,9 +593,10 @@ namespace AdeptiScanner_GI
                         System.Threading.Thread.Sleep(clickSleepWait);
 
                         Bitmap artifactSC = ImageProcessing.CaptureScreenshot(saveImages, savedArtifactArea, true);
-                        // A crafted item's lock can be missed in an early automatic
-                        // capture. Recheck these panels after the icon settles.
-                        if (ImageProcessing.HasArtifactCraftedBanner(artifactSC))
+                        // Recheck crafted panels and any early frame with an apparent
+                        // lock or mark before accepting its status and OCR fields.
+                        if (ImageProcessing.HasArtifactCraftedBanner(artifactSC)
+                            || ImageProcessing.HasArtifactStatusColor(artifactSC))
                         {
                             System.Threading.Thread.Sleep(Math.Max(200, recheckSleepWait));
                             artifactSC.Dispose();

@@ -614,6 +614,38 @@ namespace AdeptiScanner_GI
         }
 
         /// <summary>
+        /// Flag a panel for a delayed capture when an early frame appears locked or marked.
+        /// These controls can briefly retain a color during item selection.
+        /// </summary>
+        public static bool HasArtifactStatusColor(Bitmap panel)
+        {
+            if (panel.Width < 100 || panel.Height < 100) return false;
+            Span<byte> pixel = stackalloc byte[4];
+            pixel[3] = 255;
+            int lockHits = 0;
+            int markHits = 0;
+            int lockEnd = (int)(panel.Width * 0.86);
+            int xStep = Math.Max(2, panel.Width / 150);
+            int yStep = Math.Max(2, panel.Height / 300);
+            for (int y = (int)(panel.Height * 0.31); y < panel.Height * 0.40; y += yStep)
+            {
+                for (int x = (int)(panel.Width * 0.70); x < panel.Width * 0.98; x += xStep)
+                {
+                    Color color = panel.GetPixel(x, y);
+                    pixel[0] = color.B;
+                    pixel[1] = color.G;
+                    pixel[2] = color.R;
+                    if (x < lockEnd && PixelIsColor(pixel, GameColor.LockRed))
+                        lockHits++;
+                    else if (x >= lockEnd && PixelIsColor(pixel, GameColor.AstralMarkYellow))
+                        markHits++;
+                    if (lockHits >= 3 || markHits >= 3) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Extract and filter the artifact area from an image of the backpack.
         /// </summary>
         /// <param name="img">Full screenshot containing game</param>

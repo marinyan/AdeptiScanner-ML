@@ -337,6 +337,7 @@ using (var blank = new Bitmap(800, 600))
 {
     using (var graphics = Graphics.FromImage(blank)) graphics.Clear(Color.FromArgb(30, 35, 50));
     Check(!ImageProcessing.HasArtifactCraftedBanner(blank), "Ordinary panel has no crafted banner");
+    Check(!ImageProcessing.HasArtifactStatusColor(blank), "Blank panel has no status color");
     Check(ImageProcessing.findArtifactArea(blank, new Rectangle(0, 0, 800, 600)) == Rectangle.Empty,
         "Missing artifact panel returns empty without an exception");
     Check(ImageProcessing.findGameArea(blank) == null, "Non-game fullscreen image is rejected");
@@ -352,6 +353,19 @@ using (var crafted = new Bitmap(400, 800))
     graphics.FillRectangle(banner, 0, 270, crafted.Width, 20);
     Check(ImageProcessing.HasArtifactCraftedBanner(crafted),
         "Crafted banner is recognized without OCR");
+}
+using (var status = new Bitmap(400, 800))
+{
+    using var graphics = Graphics.FromImage(status);
+    graphics.Clear(Color.FromArgb(237, 229, 212));
+    Check(!ImageProcessing.HasArtifactStatusColor(status), "Unmarked panel needs no status recheck");
+    using var lockColor = new SolidBrush(Color.FromArgb(220, 160, 100));
+    graphics.FillRectangle(lockColor, 305, 270, 8, 8);
+    Check(ImageProcessing.HasArtifactStatusColor(status), "Lock color triggers status recheck");
+    graphics.Clear(Color.FromArgb(237, 229, 212));
+    using var markColor = new SolidBrush(Color.FromArgb(220, 180, 100));
+    graphics.FillRectangle(markColor, 365, 270, 8, 8);
+    Check(ImageProcessing.HasArtifactStatusColor(status), "Astral mark color triggers status recheck");
 }
 using (var fullscreen = new Bitmap(800, 600))
 {
@@ -418,6 +432,7 @@ if (args.Length == 3 && args[2] == "lock-positive-probe" && File.Exists(args[1])
 {
     using var original = new Bitmap(args[1]);
     Check(ImageProcessing.HasArtifactCraftedBanner(original), "Transmuter banner is detected");
+    Check(ImageProcessing.HasArtifactStatusColor(original), "Visible red lock triggers status recheck");
     foreach (double scale in new[] { 1.0, 0.95, 0.90, 0.85 })
     {
         using var image = new Bitmap((int)Math.Round(original.Width * scale),
@@ -442,6 +457,7 @@ if (args.Length == 7 && args[2] == "lock-replay" && File.Exists(args[1]))
 {
     using var original = new Bitmap(args[1]);
     Check(!ImageProcessing.HasArtifactCraftedBanner(original), "Ordinary panel has no transmuter banner");
+    Check(!ImageProcessing.HasArtifactStatusColor(original), "Unlocked panel needs no status recheck");
     Rectangle area = new Rectangle(int.Parse(args[3]), int.Parse(args[4]),
         int.Parse(args[5]), int.Parse(args[6]));
     static (bool Locked, bool AstralMark) ReadIcons(Bitmap image, Rectangle panel)
