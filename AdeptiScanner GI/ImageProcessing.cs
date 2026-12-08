@@ -24,6 +24,32 @@ namespace AdeptiScanner_GI
             return result;
         }
 
+        public static bool CanAcceptRedactedArtifact(Artifact original, Artifact candidate,
+            Rectangle originalCharacterArea)
+        {
+            // Redaction can hide the equipped footer. Never infer an empty GOOD
+            // location from a capture where the footer may have been visible.
+            if (candidate.IsInvalid() || originalCharacterArea.Height > 0
+                || original.character.HasValue || original.unresolvedCharacter || candidate.character.HasValue
+                || original.rarity != candidate.rarity || original.locked != candidate.locked
+                || original.astralMark != candidate.astralMark || original.elixirCrafted != candidate.elixirCrafted)
+                return false;
+            if (original.piece.HasValue && original.piece.Value.StatKey != candidate.piece.Value.StatKey)
+                return false;
+            if (original.main.HasValue && (original.main.Value.StatKey != candidate.main.Value.StatKey
+                || original.main.Value.Level != candidate.main.Value.Level))
+                return false;
+            if (original.level.HasValue && original.level.Value.Key != candidate.main.Value.Level)
+                return false;
+            if (original.set.HasValue && original.set.Value.Key != candidate.set.Value.Key)
+                return false;
+            if (original.subs != null && original.subs.Any(sub => !candidate.subs.Any(read =>
+                read.StatKey == sub.StatKey && read.StatValue == sub.StatValue
+                && read.IsUnactivated == sub.IsUnactivated)))
+                return false;
+            return true;
+        }
+
         public static List<Point> getArtifactGrid(Bitmap areaImg, bool saveImages, Point coordOffset)
         {
             //Rectangle area = new Rectangle(gameArea.X, gameArea.Y, artifactArea.X - gameArea.X, gameArea.Height);
@@ -582,6 +608,22 @@ namespace AdeptiScanner_GI
 
             List<(int i, int x, int y)> unactivedSubstatPixels = new();
             int lastActiveSubstatRow = 0;
+            // The equipped-character footer is a broad strip near the bottom.
+            // A single matching pixel in the artifact lore must not start it.
+            bool[] characterFooterRows = new bool[height];
+            for (int row = (int)(height * 0.75); row < height; row++)
+            {
+                int matching = 0;
+                int sampled = 0;
+                for (int column = (int)(width * 0.2); column < (int)(width * 0.8); column += 4)
+                {
+                    sampled++;
+                    if (PixelIsColor(imgBytes.AsSpan((row * width + column) * PixelSize, PixelSize),
+                        GameColor.BackgroundCharacterArea))
+                        matching++;
+                }
+                characterFooterRows[row] = sampled > 0 && matching * 2 >= sampled;
+            }
 
             for (int i = 0; i < numBytes; i += PixelSize)
             {
@@ -660,7 +702,8 @@ namespace AdeptiScanner_GI
                         subArea = new Rectangle(0, levelArea.Bottom, levelArea.Width, y - levelArea.Bottom);
                         setArea = new Rectangle(0, subArea.Bottom, width, height - subArea.Bottom);
                         section = 3;
-                    } else if (section == 3 && PixelIsColor(pixel, GameColor.BackgroundCharacterArea))
+                    } else if (section == 3 && y + 1 < height && characterFooterRows[y]
+                        && characterFooterRows[y + 1] && PixelIsColor(pixel, GameColor.BackgroundCharacterArea))
                     {
                         // if section 3, look for beginning of character label
                         setArea = new Rectangle(setArea.X, setArea.Y, setArea.Width, y - setArea.Y);

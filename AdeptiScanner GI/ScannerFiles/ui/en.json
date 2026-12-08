@@ -8,7 +8,7 @@
     "button_auto": "Start Auto", "button_softCancel": "Stop after processing",
     "button_hardCancel": "Stop now", "button_resume": "Resume Auto",
     "button_export": "Export Results", "label_traveler": "Traveler Name:",
-    "label_wanderer": "Wanderer Name:", "checkbox_weaponMode": "Weapon mode",
+    "label_wanderer": "Wanderer Name:", "label_dollFemale": "Female Doll name:", "label_dollMale": "Male Doll name:", "checkbox_weaponMode": "Weapon mode",
     "checkBox_readHotkey": "Read hotkey (P)", "tabPage4": "Characters",
     "tabPage3": "Advanced", "tabPage1": "Export Filters",
     "button_checkUpdateManual": "Check for updates", "button_loadArtifacts": "Load Artifact File",

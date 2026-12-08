@@ -40,6 +40,8 @@ namespace AdeptiScanner_GI
         private bool autoCaptureDone = false;
         internal List<Artifact> scannedArtifacts = new List<Artifact>();
         internal List<Weapon> scannedWeapons = new List<Weapon>();
+        internal ConcurrentQueue<Artifact> unsupportedLocationArtifacts = new();
+        internal ConcurrentQueue<Weapon> unsupportedLocationWeapons = new();
         internal List<Character> scannedCharacters = new List<Character>();
         private bool cancelOCRThreads = false;
         private const int ThreadCount = 6; //--------------------------------------------------------
@@ -58,6 +60,10 @@ namespace AdeptiScanner_GI
         internal bool useTemplate = false;
         internal string travelerName = "";
         internal string wandererName = "Wanderer";
+        internal string dollFemaleName = "";
+        internal string dollMaleName = "";
+        private TextBox text_dollFemale;
+        private TextBox text_dollMale;
         internal bool captureOnread = true;
         internal bool saveImagesGlobal = false;
         internal string clickSleepWait_load = "100";
@@ -94,6 +100,7 @@ namespace AdeptiScanner_GI
             }
             loadSettings();
             InitializeComponent();
+            InitializeDollNameControls();
             finalizeLoadSettings();
             UiLocalization.Apply(this);
             gameLanguageId = LanguagePack.Current.Id;
@@ -348,8 +355,14 @@ namespace AdeptiScanner_GI
 
                                 if (weapon.IsInvalid())
                                 {
-                                    badResults.Enqueue(img);
-                                    keepForDiagnostics = true;
+                                    if (weapon.character.HasValue && !Database.IsGoodCharacterKey(weapon.character.Value.Key)
+                                        && !weapon.IsInvalid(true))
+                                        unsupportedLocationWeapons.Enqueue(weapon);
+                                    else
+                                    {
+                                        badResults.Enqueue(img);
+                                        keepForDiagnostics = true;
+                                    }
                                 }
                                 else
                                 {
@@ -363,8 +376,14 @@ namespace AdeptiScanner_GI
 
                                 if (item.IsInvalid())
                                 {
-                                    badResults.Enqueue(img);
-                                    keepForDiagnostics = true;
+                                    if (item.character.HasValue && !Database.IsGoodCharacterKey(item.character.Value.Key)
+                                        && !item.IsInvalid(true))
+                                        unsupportedLocationArtifacts.Enqueue(item);
+                                    else
+                                    {
+                                        badResults.Enqueue(img);
+                                        keepForDiagnostics = true;
+                                    }
                                 }
                                 else
                                 {
@@ -672,27 +691,34 @@ namespace AdeptiScanner_GI
                     using (img)
                     {
                         Rectangle area = new Rectangle(0, 0, img.Width, img.Height);
-                        // Retry the unchanged capture on the main OCR engine. Cropping the
-                        // footer could hide equipment, so only this pass can be exported.
+                        // Retry the unchanged capture on the main OCR engine first.
+                        Artifact originalRetry;
+                        Rectangle originalCharacterArea;
                         using (Bitmap retryFiltered = ImageProcessing.getArtifactImg(img, area,
                             out int[] retryRows, false, out bool retryLocked, out bool retryAstralMark,
                             out bool retryElixirCrafted, out int retryRarity, out Rectangle retryTypeMainArea,
                             out Rectangle retryLevelArea, out Rectangle retrySubArea, out Rectangle retrySetArea,
-                            out Rectangle retryCharArea))
+                            out originalCharacterArea))
                         {
-                            Artifact retry = ImageProcessing.getArtifacts(retryFiltered, retryRows, false,
+                            originalRetry = ImageProcessing.getArtifacts(retryFiltered, retryRows, false,
                                 tessEngine, retryLocked, retryAstralMark, retryElixirCrafted, retryRarity,
-                                retryTypeMainArea, retryLevelArea, retrySubArea, retrySetArea, retryCharArea,
+                                retryTypeMainArea, retryLevelArea, retrySubArea, retrySetArea, originalCharacterArea,
                                 img, area);
-                            if (!retry.IsInvalid())
+                            if (!originalRetry.IsInvalid())
                             {
-                                scannedArtifacts.Add(retry);
+                                scannedArtifacts.Add(originalRetry);
                                 recoveredOnRetry++;
+                                continue;
+                            }
+                            if (originalRetry.character.HasValue
+                                && !Database.IsGoodCharacterKey(originalRetry.character.Value.Key)
+                                && !originalRetry.IsInvalid(true))
+                            {
+                                unsupportedLocationArtifacts.Enqueue(originalRetry);
                                 continue;
                             }
                         }
 
-                        failedAfterRetry++;
                         // The game account identifier is in the bottom-right footer.
                         // It is irrelevant to artifact recognition and must not be
                         // retained in saved failure crops.
@@ -707,8 +733,20 @@ namespace AdeptiScanner_GI
                             Artifact item = ImageProcessing.getArtifacts(filtered, rows, true, tessEngine, locked,
                                 astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea,
                                 diagnosticCrop, area);
-                            AppendStatusText(item.ToString() + Environment.NewLine, false);
-                            if (!item.IsInvalid())
+                            bool safeRecovery = ImageProcessing.CanAcceptRedactedArtifact(originalRetry, item,
+                                originalCharacterArea);
+                            if (safeRecovery)
+                            {
+                                scannedArtifacts.Add(item);
+                                recoveredOnRetry++;
+                                AppendStatusText("Recovered after a footer-safe retry." + Environment.NewLine, false);
+                            }
+                            else
+                            {
+                                failedAfterRetry++;
+                                AppendStatusText(item.ToString() + Environment.NewLine, false);
+                            }
+                            if (!item.IsInvalid() && !safeRecovery)
                                 AppendStatusText("Diagnostic crop passed, but the original capture failed; not exported."
                                     + Environment.NewLine, false);
                         }
@@ -717,7 +755,8 @@ namespace AdeptiScanner_GI
 
                 AppendStatusText("Auto finished" + Environment.NewLine
                     + " Good results: " + scannedArtifacts.Count + ", Bad results: " + failedAfterRetry
-                    + ", Recovered on retry: " + recoveredOnRetry + Environment.NewLine
+                    + ", Recovered on retry: " + recoveredOnRetry
+                    + ", Unsupported equipped owners: " + unsupportedLocationArtifacts.Count + Environment.NewLine
                     + "Time elapsed: " + runtime.ElapsedMilliseconds + "ms" + Environment.NewLine + Environment.NewLine, false);
                 AppendStatusText("All bad results displayed" + Environment.NewLine, false);
 
@@ -997,9 +1036,15 @@ namespace AdeptiScanner_GI
                     filtered.Save(Path.Join(Database.appDir, "images", "GenshinArtifactImg_" + timestamp + ".png"));
                     filtered = ImageProcessing.getWeaponImg(filtered, area, out int[] rows, saveImages, out bool locked, out Rectangle nameArea, out Rectangle statArea, out Rectangle refinementArea, out Rectangle charArea);
                     Weapon item = ImageProcessing.getWeapon(filtered, rows, saveImages, tessEngine, locked, nameArea, statArea, refinementArea, charArea, img);
+                    if (item.character.HasValue && !Database.IsGoodCharacterKey(item.character.Value.Key)
+                        && !item.IsInvalid(true))
+                        unsupportedLocationWeapons.Enqueue(item);
                     AppendStatusText(item.ToString() + Environment.NewLine, false);
                 }
 
+                if (!unsupportedLocationWeapons.IsEmpty)
+                    AppendStatusText("Weapons with GOOD-unsupported equipped owners: "
+                        + unsupportedLocationWeapons.Count + Environment.NewLine, false);
                 AppendStatusText("All bad results displayed" + Environment.NewLine, false);
 
             hard_cancel_pos:
@@ -1230,7 +1275,14 @@ namespace AdeptiScanner_GI
                 if (weapon.IsInvalid())
                 {
                     displayInventoryItem(weapon);
-                    text_full.AppendText(Environment.NewLine + "---This weapon is invalid---" + Environment.NewLine);
+                    if (weapon.character.HasValue && !Database.IsGoodCharacterKey(weapon.character.Value.Key)
+                        && !weapon.IsInvalid(true))
+                    {
+                        unsupportedLocationWeapons.Enqueue(weapon);
+                        text_full.AppendText(Environment.NewLine + "---Equipped owner is unsupported by GOOD; saved for separate export---" + Environment.NewLine);
+                    }
+                    else
+                        text_full.AppendText(Environment.NewLine + "---This weapon is invalid---" + Environment.NewLine);
                 }
                 else
                 {
@@ -1249,7 +1301,14 @@ namespace AdeptiScanner_GI
                 if (artifact.IsInvalid())
                 {
                     displayInventoryItem(artifact);
-                    text_full.AppendText(Environment.NewLine + "---This artifact is invalid---" + Environment.NewLine);
+                    if (artifact.character.HasValue && !Database.IsGoodCharacterKey(artifact.character.Value.Key)
+                        && !artifact.IsInvalid(true))
+                    {
+                        unsupportedLocationArtifacts.Enqueue(artifact);
+                        text_full.AppendText(Environment.NewLine + "---Equipped owner is unsupported by GOOD; saved for separate export---" + Environment.NewLine);
+                    }
+                    else
+                        text_full.AppendText(Environment.NewLine + "---This artifact is invalid---" + Environment.NewLine);
                 }
                 else
                 {
@@ -1396,6 +1455,14 @@ namespace AdeptiScanner_GI
             string fileName = Path.Join(Database.appDir, @"Scan_Results", "export" + timestamp + ".GOOD.json");
             File.WriteAllText(fileName, currData.ToString());
             text_full.AppendText("Exported to \"" + fileName + "\"" + Environment.NewLine);
+            if (!unsupportedLocationArtifacts.IsEmpty || !unsupportedLocationWeapons.IsEmpty)
+            {
+                string reportName = Path.Join(Database.appDir, "Scan_Results", "export" + timestamp + ".unsupported-locations.json");
+                JObject report = UnsupportedLocationReport.Create(unsupportedLocationArtifacts, unsupportedLocationWeapons);
+                File.WriteAllText(reportName, report.ToString());
+                text_full.AppendText("Items with GOOD-unsupported equipped owners were excluded from GOOD and saved to \""
+                    + reportName + "\"" + Environment.NewLine);
+            }
 
             Process.Start("explorer.exe", Path.Join(Database.appDir, "Scan_Results"));
         }
@@ -1434,6 +1501,10 @@ namespace AdeptiScanner_GI
                 Database.SetCharacterName(readWandererName, "Wanderer");
                 wandererName = readWandererName;
             }
+            dollFemaleName = settings.Value<string>("DollFemaleName") ?? "";
+            dollMaleName = settings.Value<string>("DollMaleName") ?? "";
+            Database.SetOptionalCharacterName(dollFemaleName, "Manekina");
+            Database.SetOptionalCharacterName(dollMaleName, "Manekin");
             if (settings.ContainsKey("FilterMinLevel"))
             {
                 minLevel = settings["FilterMinLevel"].ToObject<int>();
@@ -1520,6 +1591,8 @@ namespace AdeptiScanner_GI
         {
             text_traveler.Text = travelerName;
             text_wanderer.Text = wandererName;
+            text_dollFemale.Text = dollFemaleName;
+            text_dollMale.Text = dollMaleName;
             checkbox_OCRcapture.Checked = captureOnread;
             checkbox_saveImages.Checked = saveImagesGlobal;
             text_clickSleepWait.Text = clickSleepWait_load;
@@ -1533,6 +1606,30 @@ namespace AdeptiScanner_GI
                 checkBox_updateVersion.Checked = updateVersion.Value;
             checkBox_ProcessHandleFeatures.Checked = GameVisibilityHandler.enabled;
 
+        }
+
+        private void InitializeDollNameControls()
+        {
+            var femaleLabel = new Label { Name = "label_dollFemale", Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft, Text = "Female Doll name:" };
+            var maleLabel = new Label { Name = "label_dollMale", Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft, Text = "Male Doll name:" };
+            text_dollFemale = new TextBox { Name = "text_dollFemale", Dock = DockStyle.Fill };
+            text_dollMale = new TextBox { Name = "text_dollMale", Dock = DockStyle.Fill };
+            tableLayoutPanel2.Controls.Add(femaleLabel, 2, 0);
+            tableLayoutPanel2.Controls.Add(text_dollFemale, 2, 1);
+            tableLayoutPanel2.Controls.Add(maleLabel, 2, 2);
+            tableLayoutPanel2.Controls.Add(text_dollMale, 2, 3);
+            text_dollFemale.TextChanged += (_, _) =>
+            {
+                dollFemaleName = text_dollFemale.Text;
+                Database.SetOptionalCharacterName(dollFemaleName, "Manekina");
+            };
+            text_dollMale.TextChanged += (_, _) =>
+            {
+                dollMaleName = text_dollMale.Text;
+                Database.SetOptionalCharacterName(dollMaleName, "Manekin");
+            };
         }
 
         private void InitializeLanguageControls()
@@ -1784,6 +1881,8 @@ namespace AdeptiScanner_GI
             settings["DiagnosticsMode"] = LanguagePack.DiagnosticsEnabled;
             settings["TravelerName"] = text_traveler.Text;
             settings["WandererName"] = text_wanderer.Text;
+            settings["DollFemaleName"] = text_dollFemale.Text;
+            settings["DollMaleName"] = text_dollMale.Text;
             settings["FilterMinLevel"] = minLevel;
             settings["FilterMaxLevel"] = maxLevel;
             settings["FilterMinRarity"] = minRarity;

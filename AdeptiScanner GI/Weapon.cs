@@ -52,6 +52,8 @@ namespace AdeptiScanner_GI
 
         public JObject toGOODWeapon(bool includeLocation = true)
         {
+            if (includeLocation && character.HasValue && !Database.IsGoodCharacterKey(character.Value.Key))
+                throw new InvalidOperationException("The equipped character is not supported by GOOD: " + character.Value.Key);
             JObject result = new JObject();
 
             if (name != null)
@@ -89,9 +91,10 @@ namespace AdeptiScanner_GI
             return result;
         }
 
-        public bool IsInvalid()
+        public bool IsInvalid(bool allowUnsupportedLocation = false)
         {
             return level == null || name == null || level.Value.Level < 1 || level.Value.Level > 90
+                || (!allowUnsupportedLocation && character.HasValue && !Database.IsGoodCharacterKey(character.Value.Key))
                 || level.Value.Ascension < 0 || level.Value.Ascension > 6
                 || (name.Value.Rarity < 3 && level.Value.Level > 70)
                 || (name.Value.Rarity >= 3 && (refinement == null || refinement < 1 || refinement > 5));

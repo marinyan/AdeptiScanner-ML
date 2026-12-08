@@ -8,7 +8,7 @@
     "button_auto": "自動スキャン開始", "button_softCancel": "処理後に停止",
     "button_hardCancel": "すぐ停止", "button_resume": "自動スキャン再開",
     "button_export": "結果を出力", "label_traveler": "旅人の名前:",
-    "label_wanderer": "放浪者の名前:", "checkbox_weaponMode": "武器モード",
+    "label_wanderer": "放浪者の名前:", "label_dollFemale": "女性ドールの名前:", "label_dollMale": "男性ドールの名前:", "checkbox_weaponMode": "武器モード",
     "checkBox_readHotkey": "読み取りキー (P)", "tabPage4": "キャラクター",
     "tabPage3": "詳細設定", "tabPage1": "出力フィルター",
     "button_checkUpdateManual": "更新を確認", "button_loadArtifacts": "聖遺物ファイルを読み込む",

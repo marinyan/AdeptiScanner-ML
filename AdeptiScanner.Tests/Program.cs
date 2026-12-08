@@ -20,6 +20,8 @@ static void ApplySavedCustomCharacterNames(string scannerRoot)
         if (!string.IsNullOrWhiteSpace(customName))
             Database.SetCharacterName(customName, goodKey);
     }
+    Database.SetOptionalCharacterName(settings.Value<string>("DollFemaleName"), "Manekina");
+    Database.SetOptionalCharacterName(settings.Value<string>("DollMaleName"), "Manekin");
 }
 
 static Artifact MakeArtifact(int level, bool fourth, bool unactivated)
@@ -112,6 +114,20 @@ enThree.unresolvedCharacter = true;
 Check(enThree.IsInvalid(), "Visible equipped footer without character is rejected");
 enThree.unresolvedCharacter = false;
 Check(enGood.Value<bool>("lock") && enGood.Value<string>("location") == "Jean", "Lock and equipped state");
+Artifact unequipped = MakeArtifact(0, false, false);
+unequipped.character = null;
+unequipped.locked = false;
+Artifact incompleteOriginal = MakeArtifact(0, false, false);
+incompleteOriginal.character = null;
+incompleteOriginal.locked = false;
+incompleteOriginal.set = null;
+Check(ImageProcessing.CanAcceptRedactedArtifact(incompleteOriginal, unequipped, Rectangle.Empty),
+    "Footer-redacted retry may recover a consistent unequipped item");
+Check(!ImageProcessing.CanAcceptRedactedArtifact(incompleteOriginal, unequipped,
+    new Rectangle(0, 580, 373, 47)), "Footer-redacted retry rejects a visible equipment area");
+incompleteOriginal.locked = true;
+Check(!ImageProcessing.CanAcceptRedactedArtifact(incompleteOriginal, unequipped, Rectangle.Empty),
+    "Footer-redacted retry rejects a changed lock state");
 Artifact enFour = MakeArtifact(0, true, false);
 Check(!enFour.IsInvalid(), "Unenhanced four-substat artifact");
 Artifact enInactive = MakeArtifact(0, false, true);
@@ -271,6 +287,33 @@ Weapon japaneseWeapon = new Weapon
 };
 Check(JToken.DeepEquals(enWeaponGood, japaneseWeapon.toGOODWeapon()),
     "English and Japanese weapon GOOD equivalence");
+Database.SetOptionalCharacterName("瑠珈", "Manekina");
+Check(Database.Characters.Any(x => x.Key == "Manekina" && x.Text == "瑠珈 装備済")
+    && !Database.IsGoodCharacterKey("Manekina"), "Custom female Doll name is recognized without claiming GOOD support");
+Database.FindClosestMatch("瑠珈装備済", Database.Characters,
+    out CharacterNameData? dollOwner, out int dollDistance);
+Check(dollOwner?.Key == "Manekina" && dollDistance == 0, "Female Doll equipped footer dictionary match");
+Artifact dollArtifact = MakeArtifact(20, true, false);
+dollArtifact.character = dollOwner;
+Check(dollArtifact.IsInvalid() && !dollArtifact.IsInvalid(true),
+    "Doll equipped artifact cannot enter standard GOOD");
+bool unsupportedGoodThrows = false;
+try { dollArtifact.toGOODArtifact(); }
+catch (InvalidOperationException) { unsupportedGoodThrows = true; }
+Check(unsupportedGoodThrows, "Doll location cannot be serialized as GOOD");
+japaneseWeapon.character = dollOwner;
+Check(japaneseWeapon.IsInvalid() && !japaneseWeapon.IsInvalid(true),
+    "Doll equipped weapon cannot enter standard GOOD");
+JObject dollReport = UnsupportedLocationReport.Create(new[] { dollArtifact }, new[] { japaneseWeapon });
+Check(dollReport["format"] == null && dollReport["artifacts"]?.Count() == 1
+    && dollReport["weapons"]?.Count() == 1
+    && dollReport["artifacts"]?[0]?["ownerDisplayText"]?.Value<string>() == "瑠珈 装備済"
+    && dollReport["artifacts"]?[0]?["artifact"]?["location"] == null,
+    "Unsupported owner report preserves name and item fields outside GOOD");
+Database.SetOptionalCharacterName("", "Manekin");
+Check(!Database.Characters.Any(x => x.Key == "Manekin"), "Unreleased male Doll stays unconfigured");
+Database.SetOptionalCharacterName("", "Manekina");
+Check(!Database.Characters.Any(x => x.Key == "Manekina"), "Empty Doll name removes optional match");
 Artifact jaCurrent = MakeArtifact(20, true, false);
 jaCurrent.set = Database.rarityData[4].Sets.First(x => x.Key == "HeartOfTheFurnace");
 jaCurrent.character = Database.Characters.First(x => x.Key == "Odette");
@@ -387,10 +430,14 @@ if (args.Length > 1 && File.Exists(args[1]))
     LanguagePack.Activate(scannerRoot, "ja");
     Database.GenerateFilters();
     ApplySavedCustomCharacterNames(scannerRoot);
+    if (args.Length >= 8)
+        Database.SetOptionalCharacterName(args[7], args[6]);
     using var screenshot = new Bitmap(args[1]);
     var gameArea = ImageProcessing.findGameArea(screenshot);
-    var artifactArea = ImageProcessing.findArtifactArea(screenshot, gameArea ??
-        new Rectangle(0, 0, screenshot.Width, screenshot.Height));
+    var artifactArea = args.Length >= 6
+        ? new Rectangle(int.Parse(args[2]), int.Parse(args[3]), int.Parse(args[4]), int.Parse(args[5]))
+        : ImageProcessing.findArtifactArea(screenshot, gameArea ??
+            new Rectangle(0, 0, screenshot.Width, screenshot.Height));
     Console.WriteLine("Saved Japanese screenshot: game=" + gameArea + ", artifact=" + artifactArea);
     if (artifactArea != Rectangle.Empty)
     {
@@ -413,6 +460,9 @@ if (args.Length > 1 && File.Exists(args[1]))
             screenshot, artifactArea);
         Console.WriteLine("Saved Japanese screenshot recognition: " + (item.IsInvalid() ? "invalid" : "valid"));
         Console.WriteLine($"Fields: piece={item.piece?.StatKey}, main={item.main?.StatKey}, mainLevel={item.main?.Level}, set={item.set?.Key}, subs={item.subs?.Count}, character={item.character?.Key}");
+        if (args.Length >= 8)
+            Check(item.character?.Key == args[6] && !item.IsInvalid(true) && item.IsInvalid(),
+                "Saved custom-owner panel retains its owner outside GOOD");
         if (!item.IsInvalid()) Console.WriteLine("GOOD artifact: " + item.toGOODArtifact().ToString(Newtonsoft.Json.Formatting.None));
     }
 }

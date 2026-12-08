@@ -77,6 +77,11 @@ namespace AdeptiScanner_GI
         //These get filled on startup by other file
         public static List<PieceData> Pieces = new List<PieceData>();
         public static List<CharacterNameData> Characters = new List<CharacterNameData>();
+        private static readonly HashSet<string> GoodCharacterKeys = new(StringComparer.Ordinal);
+        private static readonly Dictionary<string, CharacterNameData> DefaultCharacterNames = new(StringComparer.Ordinal);
+        // These game characters are not in the current GOOD consumer's location keys.
+        private static readonly HashSet<string> UnsupportedGoodLocations = new(StringComparer.Ordinal)
+        { "Manekina", "Manekin" };
         public static List<ArtifactLevelData> ArtifactLevels = new List<ArtifactLevelData>();
         public static Database[] rarityData = new Database[5];
         public static List<WeaponNameData> WeaponNames = new List<WeaponNameData>();
@@ -328,7 +333,10 @@ namespace AdeptiScanner_GI
                     string name = LanguagePack.Current.Name(LanguagePack.Current.Characters, statKey, statName);
                     if (name == null) continue;
                     string text = LanguagePack.Current.EquippedPrefix + name + LanguagePack.Current.EquippedSuffix;
-                    Characters.Add(new CharacterNameData(text, statKey));
+                    CharacterNameData entry = new(text, statKey);
+                    Characters.Add(entry);
+                    DefaultCharacterNames[statKey] = entry;
+                    GoodCharacterKeys.Add(statKey);
                     //Console.WriteLine(text);
                 }
             }
@@ -399,6 +407,8 @@ namespace AdeptiScanner_GI
             NormalizedCandidates.Clear();
             Pieces.Clear();
             Characters.Clear();
+            GoodCharacterKeys.Clear();
+            DefaultCharacterNames.Clear();
             ArtifactLevels.Clear();
             WeaponNames.Clear();
             ArtifactNames.Clear();
@@ -507,6 +517,19 @@ namespace AdeptiScanner_GI
                 }
             }
         }
+
+        public static void SetOptionalCharacterName(string displayName, string key)
+        {
+            Characters.RemoveAll(character => character.Key == key);
+            if (!string.IsNullOrWhiteSpace(displayName))
+                Characters.Add(new CharacterNameData(LanguagePack.Current.EquippedPrefix
+                    + displayName.Trim() + LanguagePack.Current.EquippedSuffix, key));
+            else if (DefaultCharacterNames.TryGetValue(key, out CharacterNameData original))
+                Characters.Add(original);
+        }
+
+        public static bool IsGoodCharacterKey(string key) =>
+            GoodCharacterKeys.Contains(key) && !UnsupportedGoodLocations.Contains(key);
     }
 
 }

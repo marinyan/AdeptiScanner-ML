@@ -104,6 +104,8 @@ namespace AdeptiScanner_GI
 
         public JObject toGOODArtifact(bool includeLocation = true)
         {
+            if (includeLocation && character.HasValue && !Database.IsGoodCharacterKey(character.Value.Key))
+                throw new InvalidOperationException("The equipped character is not supported by GOOD: " + character.Value.Key);
             JObject result = new JObject();
 
             if (set != null)
@@ -401,13 +403,15 @@ namespace AdeptiScanner_GI
             return GetMaxRollCount(rarity, level) - 1;
         }
 
-        public bool IsInvalid()
+        public bool IsInvalid(bool allowUnsupportedLocation = false)
         {
             // null on mandatory values
             if (rarity < 1 || rarity > 5 || piece == null || main == null || subs == null || set == null || unresolvedSubstat || unresolvedCharacter)
             {
                 return true;
             }
+            if (!allowUnsupportedLocation && character.HasValue && !Database.IsGoodCharacterKey(character.Value.Key))
+                return true;
 
             if (level.HasValue && level.Value.Key != main.Value.Level)
                 return true;
