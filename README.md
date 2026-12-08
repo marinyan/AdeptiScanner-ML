@@ -45,6 +45,8 @@ For this user's inventory, the user has never applied an artifact star mark. Tre
 
 The 07:42 automatic scan exported 2,697 standard GOOD rows plus the same five Doll-owned sidecar rows, while the game still showed 2,684 artifacts. It retained all 2,679 value records from 07:10 but added 18 extra records from the end of the traversal; 16 are exact repeat rows and two repeat the item values with a missing equipped location. The sidecar is byte-identical, and both outputs have zero star-marked artifacts. **Do not import the 07:42 GOOD:** it overcounts by 18. Auto traversal now compares ordered pages using fingerprints of the static name, main-stat and substat text, ignoring animated artwork and delayed owner/status controls. Distinct positions within a page remain separate. The change passes unit tests and a 255-image saved-panel uniqueness check; a new complete live scan is required to verify the count and status fields.
 
+The 08:09 live scan with ordered-page matching exported 2,683 standard GOOD artifacts and the same five Doll-owned sidecar artifacts. It retains all 2,679 previous value records and adds four exact copies of one final-page artifact; the sidecar remains byte-identical. These four are consistent with clicks on the four empty cells after the last occupied cell of the eight-column inventory grid. **Do not import the 08:09 GOOD:** it overcounts by four if the game inventory remains 2,684. Grid equalization now fills internal missed detections while limiting the bottom row to its rightmost observed item. The change passes automated tests but needs another live count check.
+
 ### 日本語版原神での確認
 
 自動スキャンは管理者権限で起動してください。管理者権限なしの手動「画面取得」では、スキャナーを前面に置いたまま原神の一部だけを撮影することがありました。現在は原神のウィンドウを前面に出す処理を試し、失敗した場合は警告を表示して読み取りを無効にします。管理者権限なしでの実機動作は未検証です。

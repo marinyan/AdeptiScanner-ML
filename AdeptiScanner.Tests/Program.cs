@@ -80,6 +80,15 @@ Check(scanProgress.RecordPage(new[] { "B", "C", "D", "E" }) == 2 &&
 Check(scanProgress.RecordPage(new[] { "D", "E" }) == 2 && !scanProgress.ShouldStop &&
     scanProgress.RecordPage(new[] { "D", "E" }) == 2 && scanProgress.ShouldStop &&
     scanProgress.CapturedCount == 6, "Repeated final artifact page stops without extra items");
+var partialGrid = ImageProcessing.equalizeGrid(new List<Point>
+{
+    new(10, 10), new(20, 10), new(30, 10), new(40, 10),
+    new(10, 20), new(30, 20), new(40, 20),
+    new(10, 30), new(20, 30)
+}, 5, 5);
+Check(partialGrid.Count == 10 && partialGrid.Contains(new Point(20, 20)) &&
+    !partialGrid.Contains(new Point(30, 30)) && !partialGrid.Contains(new Point(40, 30)),
+    "Grid fills internal gaps but does not click empty final-row cells");
 using (var fingerprintImage = new Bitmap(360, 640))
 {
     using (Graphics graphics = Graphics.FromImage(fingerprintImage))

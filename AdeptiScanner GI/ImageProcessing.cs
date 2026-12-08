@@ -282,7 +282,7 @@ namespace AdeptiScanner_GI
             }
 
             //calc average coord for each row/col
-            List<int> rowCoords = new List<int>();
+            List<(int Y, int RightmostX)> rowExtents = new List<(int, int)>();
             foreach (List<Point> row in rows)
             {
                 int avgY = 0;
@@ -291,7 +291,7 @@ namespace AdeptiScanner_GI
                     avgY += p.Y;
                 }
                 avgY = avgY / row.Count;
-                rowCoords.Add(avgY);
+                rowExtents.Add((avgY, row.Max(p => p.X)));
             }
 
             List<int> colCoords = new List<int>();
@@ -307,15 +307,25 @@ namespace AdeptiScanner_GI
             }
 
 
-            rowCoords.Sort();
+            rowExtents.Sort((a, b) => a.Y.CompareTo(b.Y));
             colCoords.Sort();
             //create list of all grid points using row/col data
             List<Point> equalized = new List<Point>();
-            foreach (int y in rowCoords)
+            for (int rowIndex = 0; rowIndex < rowExtents.Count; rowIndex++)
             {
-                foreach (int x in colCoords)
+                (int y, int rightmostX) = rowExtents[rowIndex];
+                // Only the inventory's final row may contain trailing empty
+                // cells. Do not synthesize those clicks: the previously
+                // selected item would be captured again for each blank cell.
+                int lastColumn = colCoords.Count - 1;
+                if (rowIndex == rowExtents.Count - 1 && colCoords.Count > 0)
                 {
-                    equalized.Add(new Point(x, y));
+                    lastColumn = Enumerable.Range(0, colCoords.Count)
+                        .OrderBy(i => Math.Abs(colCoords[i] - rightmostX)).First();
+                }
+                for (int colIndex = 0; colIndex <= lastColumn; colIndex++)
+                {
+                    equalized.Add(new Point(colCoords[colIndex], y));
                 }
             }
             return equalized;
