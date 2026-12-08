@@ -337,41 +337,45 @@ namespace AdeptiScanner_GI
                 {
                     if (threadQueues[threadIndex].TryDequeue(out Bitmap img))
                     {
-                        //string timestamp = DateTime.UtcNow.ToString("yyyy-MM-dd HH-mm-ssff");
-                        //if (saveImages)
-                        //    img.Save(Path.Join(Database.appDir, "images", "GenshinArtifactImg_" + timestamp + ".png"));
-                        Rectangle area = new Rectangle(0, 0, img.Width, img.Height);
-                        Bitmap filtered = new Bitmap(img);
-                        if (weaponMode)
+                        bool keepForDiagnostics = false;
+                        try
                         {
-                            filtered = ImageProcessing.getWeaponImg(filtered, area, out int[] rows, saveImages, out bool locked, out Rectangle nameArea, out Rectangle statArea, out Rectangle refinementArea, out Rectangle charArea);
-                            Weapon weapon = ImageProcessing.getWeapon(filtered, rows, saveImages, threadEngines[threadIndex], locked, nameArea, statArea, refinementArea, charArea, img);
-
-                            if (weapon.IsInvalid())
+                            Rectangle area = new Rectangle(0, 0, img.Width, img.Height);
+                            if (weaponMode)
                             {
-                                badResults.Enqueue(img);
+                                using Bitmap filtered = ImageProcessing.getWeaponImg(img, area, out int[] rows, saveImages, out bool locked, out Rectangle nameArea, out Rectangle statArea, out Rectangle refinementArea, out Rectangle charArea);
+                                Weapon weapon = ImageProcessing.getWeapon(filtered, rows, saveImages, threadEngines[threadIndex], locked, nameArea, statArea, refinementArea, charArea, img);
+
+                                if (weapon.IsInvalid())
+                                {
+                                    badResults.Enqueue(img);
+                                    keepForDiagnostics = true;
+                                }
+                                else
+                                {
+                                    threadResults[threadIndex].Add(weapon);
+                                }
                             }
                             else
                             {
-                                threadResults[threadIndex].Add(weapon);
+                                using Bitmap filtered = ImageProcessing.getArtifactImg(img, area, out int[] rows, saveImages, out bool locked, out bool astralMark, out bool elixirCrafted, out int rarity, out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea, out Rectangle setArea, out Rectangle charArea);
+                                Artifact item = ImageProcessing.getArtifacts(filtered, rows, saveImages, threadEngines[threadIndex], locked, astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea, img, area);
+
+                                if (item.IsInvalid())
+                                {
+                                    badResults.Enqueue(img);
+                                    keepForDiagnostics = true;
+                                }
+                                else
+                                {
+                                    threadResults[threadIndex].Add(item);
+                                }
                             }
                         }
-                        else
+                        finally
                         {
-                            filtered = ImageProcessing.getArtifactImg(filtered, area, out int[] rows, saveImages, out bool locked, out bool astralMark, out bool elixirCrafted, out int rarity, out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea, out Rectangle setArea, out Rectangle charArea);
-
-                            Artifact item = ImageProcessing.getArtifacts(filtered, rows, saveImages, threadEngines[threadIndex], locked, astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea, img, area);
-
-                            if (item.IsInvalid())
-                            {
-                                badResults.Enqueue(img);
-                            }
-                            else
-                            {
-                                threadResults[threadIndex].Add(item);
-                            }
+                            if (!keepForDiagnostics) img.Dispose();
                         }
-
                     }
                     else if (autoCaptureDone || softCancelAuto || hardCancelAuto)
                     {
@@ -661,31 +665,60 @@ namespace AdeptiScanner_GI
                 }
 
 
-                AppendStatusText("Auto finished" + Environment.NewLine
-                    + " Good results: " + scannedArtifacts.Count + ", Bad results: " + badResults.Count + Environment.NewLine
-                    + "Time elapsed: " + runtime.ElapsedMilliseconds + "ms" + Environment.NewLine + Environment.NewLine, false);
-
+                int recoveredOnRetry = 0;
+                int failedAfterRetry = 0;
                 while (badResults.TryDequeue(out Bitmap img))
                 {
-                    Rectangle area = new Rectangle(0, 0, img.Width, img.Height);
-                    // The game account identifier is in the bottom-right footer.
-                    // It is irrelevant to artifact recognition and must not be
-                    // retained in saved failure crops.
-                    using (Bitmap diagnosticCrop = ImageProcessing.RedactArtifactFooter(img))
+                    using (img)
                     {
-                        string timestamp = DateTime.UtcNow.ToString("yyyy-MM-dd HH-mm-ssff");
-                        diagnosticCrop.Save(Path.Join(Database.appDir, "images", "GenshinArtifactImg_" + timestamp + ".png"));
-                        using Bitmap filtered = ImageProcessing.getArtifactImg(diagnosticCrop, area, out int[] rows, true,
-                            out bool locked, out bool astralMark, out bool elixirCrafted, out int rarity,
-                            out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea,
-                            out Rectangle setArea, out Rectangle charArea);
-                        Artifact item = ImageProcessing.getArtifacts(filtered, rows, true, tessEngine, locked,
-                            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea,
-                            diagnosticCrop, area);
-                        AppendStatusText(item.ToString() + Environment.NewLine, false);
+                        Rectangle area = new Rectangle(0, 0, img.Width, img.Height);
+                        // Retry the unchanged capture on the main OCR engine. Cropping the
+                        // footer could hide equipment, so only this pass can be exported.
+                        using (Bitmap retryFiltered = ImageProcessing.getArtifactImg(img, area,
+                            out int[] retryRows, false, out bool retryLocked, out bool retryAstralMark,
+                            out bool retryElixirCrafted, out int retryRarity, out Rectangle retryTypeMainArea,
+                            out Rectangle retryLevelArea, out Rectangle retrySubArea, out Rectangle retrySetArea,
+                            out Rectangle retryCharArea))
+                        {
+                            Artifact retry = ImageProcessing.getArtifacts(retryFiltered, retryRows, false,
+                                tessEngine, retryLocked, retryAstralMark, retryElixirCrafted, retryRarity,
+                                retryTypeMainArea, retryLevelArea, retrySubArea, retrySetArea, retryCharArea,
+                                img, area);
+                            if (!retry.IsInvalid())
+                            {
+                                scannedArtifacts.Add(retry);
+                                recoveredOnRetry++;
+                                continue;
+                            }
+                        }
+
+                        failedAfterRetry++;
+                        // The game account identifier is in the bottom-right footer.
+                        // It is irrelevant to artifact recognition and must not be
+                        // retained in saved failure crops.
+                        using (Bitmap diagnosticCrop = ImageProcessing.RedactArtifactFooter(img))
+                        {
+                            string timestamp = DateTime.UtcNow.ToString("yyyy-MM-dd HH-mm-ssff");
+                            diagnosticCrop.Save(Path.Join(Database.appDir, "images", "GenshinArtifactImg_" + timestamp + ".png"));
+                            using Bitmap filtered = ImageProcessing.getArtifactImg(diagnosticCrop, area, out int[] rows, true,
+                                out bool locked, out bool astralMark, out bool elixirCrafted, out int rarity,
+                                out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea,
+                                out Rectangle setArea, out Rectangle charArea);
+                            Artifact item = ImageProcessing.getArtifacts(filtered, rows, true, tessEngine, locked,
+                                astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea,
+                                diagnosticCrop, area);
+                            AppendStatusText(item.ToString() + Environment.NewLine, false);
+                            if (!item.IsInvalid())
+                                AppendStatusText("Diagnostic crop passed, but the original capture failed; not exported."
+                                    + Environment.NewLine, false);
+                        }
                     }
                 }
 
+                AppendStatusText("Auto finished" + Environment.NewLine
+                    + " Good results: " + scannedArtifacts.Count + ", Bad results: " + failedAfterRetry
+                    + ", Recovered on retry: " + recoveredOnRetry + Environment.NewLine
+                    + "Time elapsed: " + runtime.ElapsedMilliseconds + "ms" + Environment.NewLine + Environment.NewLine, false);
                 AppendStatusText("All bad results displayed" + Environment.NewLine, false);
 
             hard_cancel_pos:
