@@ -442,7 +442,6 @@ namespace AdeptiScanner_GI
             {
                 Stopwatch runtime = new Stopwatch();
                 runtime.Start();
-                System.Security.Cryptography.SHA1 sha1 = System.Security.Cryptography.SHA1.Create();
                 bool running = true;
                 bool firstRun = true;
                 int firstY = 0;
@@ -568,21 +567,43 @@ namespace AdeptiScanner_GI
 
                     firstRun = false;
 
-                    //select and OCR each artifact in list
-                    bool repeat = false;
-                    progress.BeginPage();
-                    for (int i = 0; i < artifactLocations.Count;)
+                    // Capture an ordered page before removing its overlap with
+                    // the preceding page. Equal items in separate grid positions
+                    // must still be sent to OCR separately.
+                    var pageCaptures = new List<(string Fingerprint, Bitmap Image)>();
+                    void DiscardPage()
                     {
-                        Point p = artifactLocations[i];
+                        foreach (var capture in pageCaptures)
+                            capture.Image.Dispose();
+                    }
+                    void CommitPage()
+                    {
+                        if (pageCaptures.Count == 0) return;
+                        int overlap = progress.RecordPage(pageCaptures.Select(x => x.Fingerprint).ToList());
+                        for (int i = 0; i < pageCaptures.Count; i++)
+                        {
+                            if (i < overlap)
+                                pageCaptures[i].Image.Dispose();
+                            else
+                            {
+                                threadQueues[nextThread].Enqueue(pageCaptures[i].Image);
+                                nextThread = (nextThread + 1) % ThreadCount;
+                            }
+                        }
+                    }
+                    foreach (Point p in artifactLocations)
+                    {
                         while (pauseAuto)
                         {
                             if (hardCancelAuto)
                             {
+                                DiscardPage();
                                 goto hard_cancel_pos;
                             }
 
                             if (softCancelAuto)
                             {
+                                CommitPage();
                                 running = false;
                                 pauseAuto = false;
                                 goto soft_cancel_pos;
@@ -603,52 +624,25 @@ namespace AdeptiScanner_GI
                             artifactSC = ImageProcessing.CaptureScreenshot(saveImages, savedArtifactArea, true);
                         }
 
-                        //check if artifact already found using hash of pixels, without the right edge due to lock/unlock animation
-                        string hash;
-                        using (Bitmap withoutLock = new Bitmap(artifactSC.Width * 3 / 4, artifactSC.Height))
+                        string fingerprint = ArtifactScanProgress.Fingerprint(artifactSC);
+                        if (pageCaptures.Count > 0 && pageCaptures[^1].Fingerprint == fingerprint)
                         {
-                            using (Graphics g = Graphics.FromImage(withoutLock))
-                            {
-                                g.DrawImage(artifactSC, 0, 0, new Rectangle(0, 0, artifactSC.Width * 3 / 4, artifactSC.Height), GraphicsUnit.Pixel);
-                            }
-                            BitmapData imgData = withoutLock.LockBits(new Rectangle(0, 0, withoutLock.Width, withoutLock.Height), ImageLockMode.ReadWrite, withoutLock.PixelFormat);
-                            int numBytes = Math.Abs(imgData.Stride) * imgData.Height;
-                            byte[] imgBytes = new byte[numBytes];
-                            Marshal.Copy(imgData.Scan0, imgBytes, 0, numBytes);
-                            withoutLock.UnlockBits(imgData);
-                            hash = string.Concat(sha1.ComputeHash(imgBytes).Select(x => x.ToString("X2")));
+                            // A slow selection may show the previous item. Wait
+                            // once; a genuinely equal neighbor stays separate.
+                            System.Threading.Thread.Sleep(recheckSleepWait);
+                            artifactSC.Dispose();
+                            artifactSC = ImageProcessing.CaptureScreenshot(saveImages, savedArtifactArea, true);
+                            fingerprint = ArtifactScanProgress.Fingerprint(artifactSC);
                         }
-
-                        if (!progress.TryRecord(hash))
-                        {
-                            if (repeat)
-                            {
-                                artifactSC.Dispose();
-                                repeat = false;
-                                i++;
-                                continue;
-                            }
-                            else
-                            {
-                                repeat = true;
-                                artifactSC.Dispose();
-                                System.Threading.Thread.Sleep(recheckSleepWait);
-                                continue;
-                            }
-
-                        }
-                        //queue up processing of artifact
-                        threadQueues[nextThread].Enqueue(artifactSC);
-                        nextThread = (nextThread + 1) % ThreadCount;
-
-                        i++;
-                        repeat = false;
+                        pageCaptures.Add((fingerprint, artifactSC));
                     }
 
-                    if (progress.EndPage())
+                    CommitPage();
+
+                    if (progress.ShouldStop)
                     {
                         AppendStatusText("Two screens contained no new artifacts; stopping after "
-                            + progress.SeenCount + " captured items" + Environment.NewLine, false);
+                            + progress.CapturedCount + " captured items" + Environment.NewLine, false);
                         running = false;
                     }
 

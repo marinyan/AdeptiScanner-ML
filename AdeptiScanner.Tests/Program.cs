@@ -73,18 +73,36 @@ var ambiguous = new List<SimpleParsable> { new("ABC"), new("ABD") };
 Database.FindClosestMatch("ABX", ambiguous, out SimpleParsable? guess, out _);
 Check(!guess.HasValue, "Ambiguous OCR rejected");
 var scanProgress = new ArtifactScanProgress();
-scanProgress.BeginPage();
-Check(scanProgress.TryRecord("A") && scanProgress.TryRecord("B") && !scanProgress.EndPage(),
-    "Artifact traversal records first screen");
-scanProgress.BeginPage();
-Check(!scanProgress.TryRecord("B") && scanProgress.TryRecord("C") && !scanProgress.EndPage(),
-    "Overlapping screen continues after a duplicate");
-scanProgress.BeginPage();
-Check(!scanProgress.TryRecord("B") && !scanProgress.EndPage(),
-    "One unchanged screen does not stop traversal");
-scanProgress.BeginPage();
-Check(!scanProgress.TryRecord("C") && scanProgress.EndPage() && scanProgress.SeenCount == 3,
-    "Repeated unchanged screens stop traversal");
+Check(scanProgress.RecordPage(new[] { "A", "A", "B", "C" }) == 0 &&
+    scanProgress.CapturedCount == 4, "Identical artifacts within one page remain distinct");
+Check(scanProgress.RecordPage(new[] { "B", "C", "D", "E" }) == 2 &&
+    scanProgress.CapturedCount == 6, "Artifact overlap continues without repeated items");
+Check(scanProgress.RecordPage(new[] { "D", "E" }) == 2 && !scanProgress.ShouldStop &&
+    scanProgress.RecordPage(new[] { "D", "E" }) == 2 && scanProgress.ShouldStop &&
+    scanProgress.CapturedCount == 6, "Repeated final artifact page stops without extra items");
+using (var fingerprintImage = new Bitmap(360, 640))
+{
+    using (Graphics graphics = Graphics.FromImage(fingerprintImage))
+    {
+        graphics.Clear(Color.FromArgb(235, 226, 210));
+        graphics.FillRectangle(Brushes.White, 20, 24, 110, 12);
+        graphics.FillRectangle(Brushes.DarkSlateBlue, 20, 275, 110, 12);
+        graphics.FillRectangle(Brushes.DarkSlateBlue, 20, 605, 110, 12);
+    }
+    string original = ArtifactScanProgress.Fingerprint(fingerprintImage);
+    using (Graphics graphics = Graphics.FromImage(fingerprintImage))
+        graphics.FillRectangle(Brushes.Gold, 280, 70, 50, 100);
+    Check(ArtifactScanProgress.Fingerprint(fingerprintImage) == original,
+        "Animated artwork does not alter artifact fingerprint");
+    using (Graphics graphics = Graphics.FromImage(fingerprintImage))
+        graphics.FillRectangle(Brushes.White, 20, 605, 110, 12);
+    Check(ArtifactScanProgress.Fingerprint(fingerprintImage) == original,
+        "Delayed owner footer does not duplicate an artifact position");
+    using (Graphics graphics = Graphics.FromImage(fingerprintImage))
+        graphics.FillRectangle(Brushes.DarkSlateBlue, 20, 305, 110, 12);
+    Check(ArtifactScanProgress.Fingerprint(fingerprintImage) != original,
+        "Different substats alter artifact fingerprint");
+}
 var weaponProgress = new WeaponScanProgress();
 Check(weaponProgress.RecordPage(new[] { "A", "B", "B", "C" }) == 0 && weaponProgress.CapturedCount == 4,
     "Identical weapons within one page remain distinct");
@@ -608,6 +626,21 @@ if (args.Length > 1 && File.Exists(args[1]))
                 "Saved custom-owner panel retains its owner outside GOOD");
         if (!item.IsInvalid()) Console.WriteLine("GOOD artifact: " + item.toGOODArtifact().ToString(Newtonsoft.Json.Formatting.None));
     }
+}
+else if (args.Length > 2 && Directory.Exists(args[1]) && args[2] == "artifact-fingerprints")
+{
+    string[] images = Directory.EnumerateFiles(args[1], "GenshinArtifactImg_*.png")
+        .OrderBy(x => x).ToArray();
+    var fingerprints = new List<string>();
+    foreach (string path in images)
+    {
+        using var panel = new Bitmap(path);
+        fingerprints.Add(ArtifactScanProgress.Fingerprint(panel));
+    }
+    Console.WriteLine($"Artifact fingerprint corpus: {images.Length} images, " +
+        $"{fingerprints.Distinct().Count()} distinct text fingerprints");
+    Check(images.Length > 0 && fingerprints.Distinct().Count() == images.Length,
+        "Saved artifact positions retain distinct fingerprints");
 }
 else if (args.Length > 2 && Directory.Exists(args[1]) && args[2] == "weapons")
 {
