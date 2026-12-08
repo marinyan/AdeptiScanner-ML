@@ -35,6 +35,8 @@ The 06:35 live scan with the level-row filter again exported 2,679 GOOD rows and
 
 For analysis, enable **Save OCR diagnostics** in Advanced. Cropped OCR rows and `ocr.jsonl` are written locally to `ScannerFiles/diagnostics`; the scanner does not upload these files. Failed automatic artifact reads also save a local reason JSON and a narrow equipped-owner strip when one was detected. The right side containing the account UID is excluded from the strip. You can replay a saved screenshot without starting Genshin: hold **Shift** while pressing **Read Stats**, select a screenshot, and inspect the result. This path uses the current Game language setting. See [multilingual development and validation](docs/MULTILANGUAGE.md) for known limitations, tests, adding packs and release builds.
 
+The user supplied a panel for the +20 `DisenchantmentInDeepShadow` ATK% sands equipped to Sandrone. Its red lock icon shows that it is locked, although the 06:35 automatic GOOD has `lock:false`. A subsequent manual read with the same build exported this one item with `lock:true`; its other fields match the automatic row. The saved panel also replays as locked at several image scales. An early automatic capture is the likely cause, but the exact timing was not recorded. Automatic scanning now detects the crafted-item banner and recaptures those panels after a short wait before recording the result. It does not infer lock state from the crafted flag. Five other changed lock states and all astral marks still require original-panel checks; the revised automatic capture has not yet been tested in game.
+
 ### 日本語版原神での確認
 
 以前の聖遺物 2,678 件の GOOD には、メインとサブに同じ HP% がある不正な杯と、岩元素ダメージ杯を HP% とした誤認識が含まれます。修正版で再スキャンして確認するまで、その出力や旧統合 GOOD は取り込まないでください。

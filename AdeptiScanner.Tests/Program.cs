@@ -336,12 +336,22 @@ Check(JToken.DeepEquals(enCurrentGood, jaCurrent.toGOODArtifact()), "Current Eng
 using (var blank = new Bitmap(800, 600))
 {
     using (var graphics = Graphics.FromImage(blank)) graphics.Clear(Color.FromArgb(30, 35, 50));
+    Check(!ImageProcessing.HasArtifactCraftedBanner(blank), "Ordinary panel has no crafted banner");
     Check(ImageProcessing.findArtifactArea(blank, new Rectangle(0, 0, 800, 600)) == Rectangle.Empty,
         "Missing artifact panel returns empty without an exception");
     Check(ImageProcessing.findGameArea(blank) == null, "Non-game fullscreen image is rejected");
     using var emptyArtifact = ImageProcessing.getArtifactImg(blank, new Rectangle(550, 80, 180, 450),
         out _, false, out _, out _, out _, out _, out _, out _, out _, out _, out _);
     Check(emptyArtifact.Width == 1, "Blank artifact text does not cause a crop exception");
+}
+using (var crafted = new Bitmap(400, 800))
+{
+    using var graphics = Graphics.FromImage(crafted);
+    graphics.Clear(Color.FromArgb(237, 229, 212));
+    using var banner = new SolidBrush(Color.FromArgb(220, 190, 255));
+    graphics.FillRectangle(banner, 0, 270, crafted.Width, 20);
+    Check(ImageProcessing.HasArtifactCraftedBanner(crafted),
+        "Crafted banner is recognized without OCR");
 }
 using (var fullscreen = new Bitmap(800, 600))
 {
@@ -404,9 +414,34 @@ finally
         Directory.Delete(fixtureRoot, true);
 }
 Console.WriteLine("All language pack tests passed.");
+if (args.Length == 3 && args[2] == "lock-positive-probe" && File.Exists(args[1]))
+{
+    using var original = new Bitmap(args[1]);
+    Check(ImageProcessing.HasArtifactCraftedBanner(original), "Transmuter banner is detected");
+    foreach (double scale in new[] { 1.0, 0.95, 0.90, 0.85 })
+    {
+        using var image = new Bitmap((int)Math.Round(original.Width * scale),
+            (int)Math.Round(original.Height * scale));
+        using (Graphics graphics = Graphics.FromImage(image))
+        {
+            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            graphics.DrawImage(original, 0, 0, image.Width, image.Height);
+        }
+        Check(ImageProcessing.HasArtifactCraftedBanner(image), "Transmuter banner at scale " + scale);
+        using var filtered = ImageProcessing.getArtifactImg(image,
+            new Rectangle(0, 0, image.Width, image.Height), out _, false,
+            out bool locked, out bool astralMark, out bool elixirCrafted,
+            out _, out _, out Rectangle levelArea, out _, out _, out _);
+        Console.WriteLine($"Lock probe scale={scale}: locked={locked}, astralMark={astralMark}, " +
+            $"elixirCrafted={elixirCrafted}, levelArea={levelArea}");
+        Check(locked && !astralMark && elixirCrafted, "Crafted locked panel at scale " + scale);
+    }
+    return;
+}
 if (args.Length == 7 && args[2] == "lock-replay" && File.Exists(args[1]))
 {
     using var original = new Bitmap(args[1]);
+    Check(!ImageProcessing.HasArtifactCraftedBanner(original), "Ordinary panel has no transmuter banner");
     Rectangle area = new Rectangle(int.Parse(args[3]), int.Parse(args[4]),
         int.Parse(args[5]), int.Parse(args[6]));
     static (bool Locked, bool AstralMark) ReadIcons(Bitmap image, Rectangle panel)

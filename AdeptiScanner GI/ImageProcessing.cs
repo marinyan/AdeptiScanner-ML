@@ -587,7 +587,34 @@ namespace AdeptiScanner_GI
 
 
         /// <summary>
-        /// Extract and filter the artifact area from an image of the backpack
+        /// Detect the transmuter banner before the OCR worker receives a capture.
+        /// </summary>
+        public static bool HasArtifactCraftedBanner(Bitmap panel)
+        {
+            if (panel.Width < 100 || panel.Height < 100) return false;
+            Span<byte> pixel = stackalloc byte[4];
+            pixel[3] = 255;
+            foreach (double ratio in new[] { 0.32, 0.34, 0.35 })
+            {
+                int y = (int)(panel.Height * ratio);
+                int matches = 0;
+                for (int x = panel.Width / 10; x < panel.Width * 4 / 5;
+                    x += Math.Max(4, panel.Width / 30))
+                {
+                    Color color = panel.GetPixel(x, y);
+                    pixel[0] = color.B;
+                    pixel[1] = color.G;
+                    pixel[2] = color.R;
+                    if (PixelIsColor(pixel, GameColor.SanctifyingElixirBackground))
+                        matches++;
+                }
+                if (matches >= 5) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Extract and filter the artifact area from an image of the backpack.
         /// </summary>
         /// <param name="img">Full screenshot containing game</param>
         /// <param name="area">Area containing the artifact info</param>
