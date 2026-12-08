@@ -404,6 +404,43 @@ finally
         Directory.Delete(fixtureRoot, true);
 }
 Console.WriteLine("All language pack tests passed.");
+if (args.Length == 7 && args[2] == "lock-replay" && File.Exists(args[1]))
+{
+    using var original = new Bitmap(args[1]);
+    Rectangle area = new Rectangle(int.Parse(args[3]), int.Parse(args[4]),
+        int.Parse(args[5]), int.Parse(args[6]));
+    static (bool Locked, bool AstralMark) ReadIcons(Bitmap image, Rectangle panel)
+    {
+        using var filtered = ImageProcessing.getArtifactImg(image, panel, out _, false,
+            out bool locked, out bool astralMark, out _, out _, out _, out _, out _, out _, out _);
+        return (locked, astralMark);
+    }
+    var baseline = ReadIcons(original, area);
+    Check(!baseline.Locked && !baseline.AstralMark, "Unlocked screenshot has no lock or astral mark");
+    using var lockColor = new SolidBrush(Color.FromArgb(220, 160, 100));
+    using var markColor = new SolidBrush(Color.FromArgb(220, 180, 100));
+    using var outside = new Bitmap(original);
+    using (Graphics graphics = Graphics.FromImage(outside))
+    {
+        graphics.FillRectangle(lockColor,
+            area.X + (int)(area.Width * 0.08), area.Y + (int)(area.Height * 0.345), 5, 5);
+        graphics.FillRectangle(markColor,
+            area.X + (int)(area.Width * 0.60), area.Y + (int)(area.Height * 0.345), 5, 5);
+    }
+    var ignored = ReadIcons(outside, area);
+    Check(!ignored.Locked && !ignored.AstralMark, "Colors outside lock icons are ignored");
+    using var inside = new Bitmap(original);
+    using (Graphics graphics = Graphics.FromImage(inside))
+    {
+        graphics.FillRectangle(lockColor,
+            area.X + (int)(area.Width * 0.77), area.Y + (int)(area.Height * 0.345), 5, 5);
+        graphics.FillRectangle(markColor,
+            area.X + (int)(area.Width * 0.90), area.Y + (int)(area.Height * 0.345), 5, 5);
+    }
+    var detected = ReadIcons(inside, area);
+    Check(detected.Locked && detected.AstralMark, "Colored lock icons remain detectable");
+    return;
+}
 if (args.Length == 4 && args[2] == "owner-replay" && Directory.Exists(args[1]) && File.Exists(args[3]))
 {
     LanguagePack.Activate(scannerRoot, "ja");

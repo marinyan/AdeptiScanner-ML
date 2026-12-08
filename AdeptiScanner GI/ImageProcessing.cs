@@ -708,12 +708,15 @@ namespace AdeptiScanner_GI
 
                     if (section == 1)
                     {
-                        // if section 1, look for red lock or yellow star, depending on current lock status
-                        // can't have astral mark without being locked
-                        if (!locked && PixelIsColor(pixel, GameColor.LockRed))
+                        // The two controls are anchored at the right of the level strip.
+                        // Searching the whole strip can pick up red/yellow item artwork.
+                        bool inLockIcon = x >= width * 0.70 && x < width * 0.86;
+                        bool inAstralIcon = x >= width * 0.86 && x < width * 0.98;
+                        if (inLockIcon && PixelIsColor(pixel, GameColor.LockRed))
                         {
                             locked = true;
-                        } else if (PixelIsColor(pixel, GameColor.AstralMarkYellow))
+                        }
+                        else if (inAstralIcon && PixelIsColor(pixel, GameColor.AstralMarkYellow))
                         {
                             astralMark = true;
                         }
