@@ -1067,6 +1067,76 @@ namespace AdeptiScanner_GI
             return exactLabels.Count >= 2 && exactLabels.Distinct().Count() == 1 ? exactLabels[0] : null;
         }
 
+        private static ArtifactMainStatData? ReadMainStatValueFromOriginal(Bitmap originalImage,
+            Rectangle? originalArea, int start, int stop, string exactLabel,
+            List<ArtifactMainStatData> legalStats, TesseractEngine tessEngine)
+        {
+            if (originalImage == null || stop <= start)
+                return null;
+            Rectangle panel = originalArea ?? new Rectangle(0, 0, originalImage.Width, originalImage.Height);
+            LanguagePack pack = LanguagePack.Current;
+            var legalByText = legalStats.GroupBy(stat => pack.Normalize(stat.Text))
+                .Where(group => group.Count() == 1)
+                .ToDictionary(group => group.Key, group => group.First());
+            // A narrower retry removes decoration near short numeric values.
+            foreach ((double leftRatio, double widthRatio) in new[] { (0.035, 0.30), (0.05, 0.25) })
+            {
+                int left = (int)Math.Round(panel.Width * leftRatio);
+                int width = (int)Math.Round(panel.Width * widthRatio);
+                Rectangle source = new Rectangle(panel.X + left, panel.Y + start, width, stop - start);
+                if (source.Width <= 0 || !new Rectangle(0, 0, originalImage.Width, originalImage.Height).Contains(source))
+                    continue;
+
+                using Bitmap sourceRow = new Bitmap(source.Width, source.Height);
+                using (Graphics graphics = Graphics.FromImage(sourceRow))
+                    graphics.DrawImage(originalImage, new Rectangle(0, 0, source.Width, source.Height),
+                        source, GraphicsUnit.Pixel);
+                foreach (int threshold in new[] { -1 }.Concat(pack.MainStatLabelThresholds))
+                {
+                    List<(ArtifactMainStatData Stat, int Scale)> readings = new();
+                    foreach (int scale in new[] { 1, 2, 3 })
+                    {
+                        using Bitmap scan = new Bitmap(sourceRow.Width * scale, sourceRow.Height * scale);
+                        using (Graphics graphics = Graphics.FromImage(scan))
+                        {
+                            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            graphics.DrawImage(sourceRow, 0, 0, scan.Width, scan.Height);
+                        }
+                        if (threshold >= 0)
+                        {
+                            for (int y = 0; y < scan.Height; y++)
+                            for (int x = 0; x < scan.Width; x++)
+                            {
+                                Color pixel = scan.GetPixel(x, y);
+                                int brightness = (pixel.R + pixel.G + pixel.B) / 3;
+                                scan.SetPixel(x, y, brightness >= threshold ? Color.Black : Color.White);
+                            }
+                        }
+                        using var page = tessEngine.Process(scan, PageSegMode.SingleWord);
+                        string value = Regex.Replace(pack.Normalize(page.GetText()), @"[^0-9.%]", "");
+                        if (!Regex.IsMatch(value, @"^\d+(?:\.\d+)?%?$")) continue;
+                        // Thousands separators can be read as a dot in the game font.
+                        var values = new List<string> { value };
+                        if (Regex.IsMatch(value, @"^\d\.\d{3}$"))
+                            values.Add(value.Replace(".", ""));
+                        foreach (string candidate in values)
+                        {
+                            if (legalByText.TryGetValue(exactLabel + candidate, out ArtifactMainStatData stat))
+                            {
+                                readings.Add((stat, scale));
+                                break;
+                            }
+                        }
+                        var consensus = readings.GroupBy(read => (read.Stat.StatKey, read.Stat.Level))
+                            .Where(group => group.Select(read => read.Scale).Distinct().Count() >= 2).ToList();
+                        if (consensus.Count == 1)
+                            return consensus[0].First().Stat;
+                    }
+                }
+            }
+            return null;
+        }
+
         private static bool OriginalLevelConfirms(Bitmap originalImage, Rectangle? originalArea,
             int start, int stop, int expectedLevel, TesseractEngine tessEngine)
         {
@@ -1240,8 +1310,17 @@ namespace AdeptiScanner_GI
                     previousRowStart, previousRowStop, tessEngine);
                 if (rereadLabel != null)
                 {
+                    ArtifactMainStatData? rereadMain = ReadMainStatValueFromOriginal(originalImage,
+                        originalArea, textRows[i].Item1, textRows[i].Item2, rereadLabel,
+                        Database.rarityData[rarity - 1].MainStats, tessEngine);
+                    if (rereadMain.HasValue)
+                    {
+                        foundArtifact.main = rereadMain.Value;
+                        i++;
+                        break;
+                    }
                     string rereadText = rereadLabel + rawText;
-                    string rereadResult = Database.FindClosestMatch(rereadText,
+                    Database.FindClosestMatch(rereadText,
                         Database.rarityData[rarity - 1].MainStats, out ArtifactMainStatData? rereadMatch,
                         out int rereadDistance);
                     if (rereadMatch.HasValue && rereadDistance == 0

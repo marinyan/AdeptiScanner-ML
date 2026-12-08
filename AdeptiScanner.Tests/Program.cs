@@ -187,6 +187,8 @@ foreach (var (raw, key) in new (string Raw, string Key)[]
     ("灰域の部に立つ甘胡の絵肖:", "ScrollOfTheHeroOfCinderCity"),
     ("千五宇回:", "TenacityOfTheMillelith"),
     ("千石宇回:", "TenacityOfTheMillelith"),
+    ("千岩定回:", "TenacityOfTheMillelith"),
+    ("絶縁の上放印:", "EmblemOfSeveredFate"),
     ("花海日縮の光:", "VourukashasGlow"),
     ("※林の記悦:", "DeepwoodMemories"),
     ("多癌の交で只かれる夜。:", "NighttimeWhispersInTheEchoingWoods"),
