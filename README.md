@@ -41,6 +41,8 @@ A 07:10 automatic scan with the crafted-panel recapture exported 2,679 standard 
 
 Automatic scanning now also recaptures panels when the first frame contains lock-red or astral-mark-yellow pixels in the control area. This targets transient colored controls without delaying every item. The earlier automatic frames were not saved, so a new live scan is still required to verify this status recheck on Mitya and other items.
 
+For this user's inventory, the user has never applied an artifact star mark. Treat any `astralMark:true` while this inventory remains unmarked as a recognition error requiring review, rather than silently changing it to false. The 07:10 GOOD and five-item Doll sidecar contain zero marked artifacts. This account-specific check must not disable star recognition for other users.
+
 ### 日本語版原神での確認
 
 自動スキャンは管理者権限で起動してください。管理者権限なしの手動「画面取得」では、スキャナーを前面に置いたまま原神の一部だけを撮影することがありました。現在は原神のウィンドウを前面に出す処理を試し、失敗した場合は警告を表示して読み取りを無効にします。管理者権限なしでの実機動作は未検証です。
