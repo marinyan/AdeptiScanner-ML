@@ -128,6 +128,8 @@ Fullscreen and borderless images no longer require a white Windows title bar whe
 
 ## Build and release
 
+Automatic traversal still requires administrator permission for simulated input. Manual capture no longer skips window discovery solely because the scanner is not elevated. If the game cannot be brought to the foreground, it stops before accepting a partly obscured screenshot and shows a localized warning. The user-supplied non-admin screenshot that exposed this issue showed the scanner covering the game panel. The new non-admin path has not yet been tested live.
+
 On Windows with .NET 8 SDK, run:
 
 ```powershell

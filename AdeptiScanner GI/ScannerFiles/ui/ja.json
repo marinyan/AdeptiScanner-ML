@@ -3,6 +3,8 @@
   "controls": {
     "gameLanguageLabel": "原神の表示言語:", "uiLanguageLabel": "スキャナーの表示言語:", "diagnosticsLabel": "OCR 診断を保存",
     "captureArtifactMissingTitle": "聖遺物の詳細を検出できません", "captureArtifactMissing": "聖遺物を選択して詳細パネルを表示し、もう一度画面を取得してください。",
+    "captureGameFocusFailedTitle": "原神を前面にできません", "captureGameFocusFailed": "原神を見つけるか前面に出すことができませんでした。原神でアイテムを選択してください。スキャナーの背後に残る場合は、スキャナーを管理者として再起動してください。",
+    "autoAdminRequiredTitle": "権限が不足しています", "autoAdminRequired": "自動スキャンには管理者権限が必要です。スキャナーを管理者として再起動してください。",
     "btn_capture": "画面取得", "btn_OCR": "読み取る", "label_full": "詳細ログ",
     "checkbox_OCRcapture": "読み取り時に取得", "checkbox_saveImages": "画像を保存",
     "button_auto": "自動スキャン開始", "button_softCancel": "処理後に停止",

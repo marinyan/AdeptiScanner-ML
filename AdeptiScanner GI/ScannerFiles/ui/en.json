@@ -3,6 +3,8 @@
   "controls": {
     "gameLanguageLabel": "Game language:", "uiLanguageLabel": "Scanner language:", "diagnosticsLabel": "Save OCR diagnostics",
     "captureArtifactMissingTitle": "Artifact area not found", "captureArtifactMissing": "Artifact details were not found. Select an artifact so its details panel is visible, then capture again.",
+    "captureGameFocusFailedTitle": "Game window not focused", "captureGameFocusFailed": "Could not find or focus Genshin Impact. Open the game and select an item. If it remains behind the scanner, restart the scanner as administrator.",
+    "autoAdminRequiredTitle": "Insufficient permissions", "autoAdminRequired": "Automatic scanning requires administrator permission. Restart the scanner as administrator.",
     "btn_capture": "Capture", "btn_OCR": "Read Stats", "label_full": "Detailed log",
     "checkbox_OCRcapture": "Capture on read", "checkbox_saveImages": "Save images",
     "button_auto": "Start Auto", "button_softCancel": "Stop after processing",

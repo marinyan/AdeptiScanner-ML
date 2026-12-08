@@ -19,8 +19,6 @@ namespace AdeptiScanner_GI
             {
                 return false;
             }
-            if (!ScannerForm.IsAdministrator())
-                return false;
             Process[] ans = Process.GetProcessesByName("GenshinImpact");
             foreach(Process proc in ans)
             {

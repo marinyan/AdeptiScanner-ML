@@ -1104,8 +1104,6 @@ namespace AdeptiScanner_GI
                 text_full.AppendText("Ignored, auto currently running" + Environment.NewLine);
                 return;
             }
-            resetTextBoxes();
-
             //Nothing = Normal, LShift + LCtrl = Game, LShift = Artifact, LCtrl = FullScreen
             CaptureDebugMode debugMode = CaptureDebugMode.Off;
             if (Keyboard.IsKeyDown(Key.LeftShift))
@@ -1131,8 +1129,19 @@ namespace AdeptiScanner_GI
             }
             else
             {
-                GameVisibilityHandler.captureGameProcess();
+                bool gameFound = GameVisibilityHandler.captureGameProcess();
                 GameVisibilityHandler.bringGameToFront();
+                if (!IsAdministrator() && GameVisibilityHandler.enabled
+                    && (!gameFound || GameVisibilityHandler.IsGameFocused() != true))
+                {
+                    btn_OCR.Enabled = false;
+                    button_auto.Enabled = false;
+                    MessageBox.Show(UiLocalization.Label("captureGameFocusFailed",
+                        "Could not find or focus Genshin Impact. Open the game and select an item. If it remains behind the scanner, restart the scanner as administrator."),
+                        UiLocalization.Label("captureGameFocusFailedTitle", "Game window not focused"),
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
 
                 //try to get close estimate of game location, if successfull use that as base instead of the entire primary monitor
                 bool areaObtained = GameVisibilityHandler.getGameLocation(out directGameRect);
@@ -1140,6 +1149,8 @@ namespace AdeptiScanner_GI
                 img_Raw = ImageProcessing.CaptureScreenshot(saveImages, directGameRect, areaObtained);
                 GameVisibilityHandler.bringScannerToFront();
             }
+
+            resetTextBoxes();
 
             Rectangle? tmpGameArea = new Rectangle(0, 0, img_Raw.Width, img_Raw.Height);
             if (debugMode == CaptureDebugMode.Off || debugMode == CaptureDebugMode.FullScreen)
@@ -1255,8 +1266,6 @@ namespace AdeptiScanner_GI
                 return;
             }
 
-            resetTextBoxes();
-
             bool capture = checkbox_OCRcapture.Checked || e is HotkeyEventArgs;
             if (capture)
             {
@@ -1271,6 +1280,15 @@ namespace AdeptiScanner_GI
                 {
                     bool? alreadyFocused = GameVisibilityHandler.IsGameFocused();
                     GameVisibilityHandler.bringGameToFront();
+                    if (!IsAdministrator() && GameVisibilityHandler.enabled
+                        && GameVisibilityHandler.IsGameFocused() != true)
+                    {
+                        MessageBox.Show(UiLocalization.Label("captureGameFocusFailed",
+                            "Could not find or focus Genshin Impact. Open the game and select an item. If it remains behind the scanner, restart the scanner as administrator."),
+                            UiLocalization.Label("captureGameFocusFailedTitle", "Game window not focused"),
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
                     img_Raw = ImageProcessing.CaptureScreenshot(saveImages, savedArtifactArea, GameVisibilityHandler.enabled);
                     if (alreadyFocused == false)
                     {
@@ -1281,7 +1299,7 @@ namespace AdeptiScanner_GI
                 }
             }
 
-
+            resetTextBoxes();
             img_Filtered = new Bitmap(img_Raw);
 
             Rectangle readArea = relativeArtifactArea;
@@ -1357,9 +1375,10 @@ namespace AdeptiScanner_GI
         {
             if (!IsAdministrator() && !Keyboard.IsKeyDown(Key.LeftShift))
             {
-                MessageBox.Show("Cannot automatically scroll artifacts without admin perms" + Environment.NewLine + Environment.NewLine
-                + "To use auto mode, restart scanner as admin",
-                "Insufficient permissions", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(UiLocalization.Label("autoAdminRequired",
+                    "Automatic scanning requires administrator permission. Restart the scanner as administrator."),
+                    UiLocalization.Label("autoAdminRequiredTitle", "Insufficient permissions"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
