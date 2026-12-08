@@ -627,6 +627,8 @@ namespace AdeptiScanner_GI
             int rightEdge = 0;
             int leftEdge = width - 1;
             int line_rarity = 0;
+            int[] lockIconPixelsByRow = new int[height];
+            int[] astralIconPixelsByRow = new int[height];
 
             List<(int i, int x, int y)> unactivedSubstatPixels = new();
             int lastActiveSubstatRow = 0;
@@ -714,11 +716,11 @@ namespace AdeptiScanner_GI
                         bool inAstralIcon = x >= width * 0.86 && x < width * 0.98;
                         if (inLockIcon && PixelIsColor(pixel, GameColor.LockRed))
                         {
-                            locked = true;
+                            lockIconPixelsByRow[y]++;
                         }
                         else if (inAstralIcon && PixelIsColor(pixel, GameColor.AstralMarkYellow))
                         {
-                            astralMark = true;
+                            astralIconPixelsByRow[y]++;
                         }
                     }
                     else if (section == 2 && PixelIsColor(pixel, GameColor.TextGreen))
@@ -797,6 +799,16 @@ namespace AdeptiScanner_GI
                         }
                     }
                 }
+            }
+
+            // The artwork and rarity stars can overlap the icon columns just
+            // above the level strip. Count only pixels beside the level text.
+            if (levelArea.Height > 0)
+            {
+                int iconTop = Math.Max(0, levelArea.Top - Math.Max(4, width / 40));
+                int iconBottom = Math.Min(height, levelArea.Bottom);
+                locked = lockIconPixelsByRow.Skip(iconTop).Take(iconBottom - iconTop).Sum() >= 6;
+                astralMark = astralIconPixelsByRow.Skip(iconTop).Take(iconBottom - iconTop).Sum() >= 6;
             }
 
             foreach (var px in unactivedSubstatPixels)

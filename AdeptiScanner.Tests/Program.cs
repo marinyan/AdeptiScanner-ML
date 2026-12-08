@@ -429,6 +429,16 @@ if (args.Length == 7 && args[2] == "lock-replay" && File.Exists(args[1]))
     }
     var ignored = ReadIcons(outside, area);
     Check(!ignored.Locked && !ignored.AstralMark, "Colors outside lock icons are ignored");
+    using var above = new Bitmap(original);
+    using (Graphics graphics = Graphics.FromImage(above))
+    {
+        graphics.FillRectangle(lockColor,
+            area.X + (int)(area.Width * 0.77), area.Y + (int)(area.Height * 0.302), 5, 5);
+        graphics.FillRectangle(markColor,
+            area.X + (int)(area.Width * 0.90), area.Y + (int)(area.Height * 0.302), 5, 5);
+    }
+    var early = ReadIcons(above, area);
+    Check(!early.Locked && !early.AstralMark, "Colors above level text are ignored");
     using var inside = new Bitmap(original);
     using (Graphics graphics = Graphics.FromImage(inside))
     {
