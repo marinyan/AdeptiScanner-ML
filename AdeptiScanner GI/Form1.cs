@@ -1610,16 +1610,8 @@ namespace AdeptiScanner_GI
 
         private void InitializeDollNameControls()
         {
-            var femaleLabel = new Label { Name = "label_dollFemale", Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft, Text = "Female Doll name:" };
-            var maleLabel = new Label { Name = "label_dollMale", Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft, Text = "Male Doll name:" };
             text_dollFemale = new TextBox { Name = "text_dollFemale", Dock = DockStyle.Fill };
             text_dollMale = new TextBox { Name = "text_dollMale", Dock = DockStyle.Fill };
-            tableLayoutPanel2.Controls.Add(femaleLabel, 2, 0);
-            tableLayoutPanel2.Controls.Add(text_dollFemale, 2, 1);
-            tableLayoutPanel2.Controls.Add(maleLabel, 2, 2);
-            tableLayoutPanel2.Controls.Add(text_dollMale, 2, 3);
             text_dollFemale.TextChanged += (_, _) =>
             {
                 dollFemaleName = text_dollFemale.Text;
@@ -1634,14 +1626,18 @@ namespace AdeptiScanner_GI
 
         private void InitializeLanguageControls()
         {
-            var layout = new TableLayoutPanel { Dock = DockStyle.Top, Height = 84, ColumnCount = 2, RowCount = 3 };
+            int contentWidth = tabPage3.ClientSize.Width - tabPage3.Padding.Horizontal
+                - SystemInformation.VerticalScrollBarWidth;
+            var layout = new TableLayoutPanel { Width = contentWidth, Height = 145, ColumnCount = 2, RowCount = 5 };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 57));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+            for (int row = 0; row < 5; row++) layout.RowStyles.Add(new RowStyle(SizeType.Percent, 20));
             var gameLabel = new Label { Text = UiLocalization.Label("gameLanguageLabel", "Game language:"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
             var uiLabel = new Label { Text = UiLocalization.Label("uiLanguageLabel", "Scanner language:"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+            var femaleLabel = new Label { Text = UiLocalization.Label("label_dollFemale", "Female Doll name:"),
+                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+            var maleLabel = new Label { Text = UiLocalization.Label("label_dollMale", "Male Doll name:"),
+                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
             var gameChoice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
             var uiChoice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
             foreach (var pack in LanguagePack.Available(Database.appDir)) gameChoice.Items.Add(pack);
@@ -1652,12 +1648,26 @@ namespace AdeptiScanner_GI
             layout.Controls.Add(gameChoice, 1, 0);
             layout.Controls.Add(uiLabel, 0, 1);
             layout.Controls.Add(uiChoice, 1, 1);
+            layout.Controls.Add(femaleLabel, 0, 2);
+            layout.Controls.Add(text_dollFemale, 1, 2);
+            layout.Controls.Add(maleLabel, 0, 3);
+            layout.Controls.Add(text_dollMale, 1, 3);
             var diagnostics = new CheckBox { Text = UiLocalization.Label("diagnosticsLabel", "Save OCR diagnostics"), Checked = LanguagePack.DiagnosticsEnabled, Dock = DockStyle.Fill };
             layout.SetColumnSpan(diagnostics, 2);
-            layout.Controls.Add(diagnostics, 0, 2);
+            layout.Controls.Add(diagnostics, 0, 4);
             diagnostics.CheckedChanged += (_, _) => { LanguagePack.DiagnosticsEnabled = diagnostics.Checked; saveSettings(); };
-            tabPage3.Controls.Add(layout);
-            tabPage3.Controls.SetChildIndex(layout, 0);
+            // Keep the name fields in view and scroll the existing advanced
+            // options below them. A top-docked layout on the original fill
+            // panel covered the first three rows, hiding both Doll controls.
+            tabPage3.Controls.Remove(tableLayoutPanel2);
+            tableLayoutPanel2.Dock = DockStyle.None;
+            tableLayoutPanel2.Location = new Point(0, layout.Height);
+            tableLayoutPanel2.Size = new Size(contentWidth, 278);
+            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true,
+                AutoScrollMinSize = new Size(0, layout.Height + tableLayoutPanel2.Height) };
+            scroll.Controls.Add(tableLayoutPanel2);
+            scroll.Controls.Add(layout);
+            tabPage3.Controls.Add(scroll);
             gameChoice.SelectedIndexChanged += (_, _) =>
             {
                 string id = ((LanguagePack)gameChoice.SelectedItem).Id;
