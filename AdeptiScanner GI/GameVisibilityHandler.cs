@@ -14,28 +14,25 @@ namespace AdeptiScanner_GI
         public static bool enabled = true;
         public static bool captureGameProcess()
         {
+            game = IntPtr.Zero;
             if (!enabled)
             {
                 return false;
             }
+            if (!ScannerForm.IsAdministrator())
+                return false;
             Process[] ans = Process.GetProcessesByName("GenshinImpact");
             foreach(Process proc in ans)
             {
-                if (proc.MainWindowTitle == "Genshin Impact")
+                // The window caption follows the game's display language.
+                // The executable identity and a real top-level window suffice.
+                if (proc.MainWindowHandle != IntPtr.Zero)
                 {
                     game = proc.MainWindowHandle;
                     break;
                 }
             }
-            if (! ScannerForm.IsAdministrator())
-            {
-                game = IntPtr.Zero;
-            }
-            if (game == IntPtr.Zero)
-            {
-                return false;
-            }
-            return true;
+            return game != IntPtr.Zero;
         }
 
         public static void bringGameToFront()
@@ -44,8 +41,8 @@ namespace AdeptiScanner_GI
             {
                 return;
             }
-            SetForegroundWindow(game.ToInt32());
-            ShowWindow(game.ToInt32(), 9); //9 = SW_RESTORE
+            ShowWindow(game, 9); //9 = SW_RESTORE
+            SetForegroundWindow(game);
             System.Threading.Thread.Sleep(100);
         }
 
@@ -59,7 +56,7 @@ namespace AdeptiScanner_GI
 
             RECT rct;
 
-            bool ans = GetWindowRect(game.ToInt32(), out rct);
+            bool ans = GetWindowRect(game, out rct);
             if (ans)
             {
                 gameLocation = new System.Drawing.Rectangle(rct.Left, rct.Top, rct.Right - rct.Left, rct.Bottom - rct.Top);
@@ -89,17 +86,17 @@ namespace AdeptiScanner_GI
                 ScannerForm.INSTANCE.Invoke(new Action(bringScannerToFront));
                 return;
             }
-            SetForegroundWindow(ScannerForm.INSTANCE.Handle.ToInt32());
+            SetForegroundWindow(ScannerForm.INSTANCE.Handle);
         }
 
         [DllImport("user32.dll")]
-        public static extern Int32 SetForegroundWindow(int hWnd);
+        public static extern bool SetForegroundWindow(IntPtr hWnd);
 
         [DllImport("user32.dll")]
         public static extern IntPtr GetForegroundWindow();
 
         [DllImport("user32.dll")]
-        static extern bool ShowWindow(int hWnd, int nCmdShow);
+        static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
         [StructLayout(LayoutKind.Sequential)]
         public struct RECT
@@ -111,7 +108,7 @@ namespace AdeptiScanner_GI
         }
 
         [DllImport("user32.dll", SetLastError = true)]
-        static extern bool GetWindowRect(int hWnd, out RECT lpRect);
+        static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
     }
 }
