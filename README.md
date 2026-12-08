@@ -47,6 +47,8 @@ The 07:42 automatic scan exported 2,697 standard GOOD rows plus the same five Do
 
 The 08:09 live scan with ordered-page matching exported 2,683 standard GOOD artifacts and the same five Doll-owned sidecar artifacts. It retains all 2,679 previous value records and adds four exact copies of one final-page artifact; the sidecar remains byte-identical. These four are consistent with clicks on the four empty cells after the last occupied cell of the eight-column inventory grid. **Do not import the 08:09 GOOD:** it overcounts by four if the game inventory remains 2,684. Grid equalization now fills internal missed detections while limiting the bottom row to its rightmost observed item. The change passes automated tests but needs another live count check.
 
+The 08:24 live scan with the final-row occupancy fix exported **2,679 standard GOOD artifacts and five Doll-owned sidecar artifacts**, matching the previously reported 2,684 inventory count. Against 07:10, the standard GOOD has zero missing and zero extra complete records, including location, lock, star mark and crafted status. The sidecar is byte-identical. There are no exact duplicate GOOD rows or basic illegal rows; 27 Geo-damage goblets remain, along with 11 locked artifacts and zero star marks. This verifies the count and repeat-record correction on this inventory. Individual visual verification of every artifact and the five Doll locations' lack of standard GOOD support remain outstanding; no 08:24 capture images were saved.
+
 ### 日本語版原神での確認
 
 自動スキャンは管理者権限で起動してください。管理者権限なしの手動「画面取得」では、スキャナーを前面に置いたまま原神の一部だけを撮影することがありました。現在は原神のウィンドウを前面に出す処理を試し、失敗した場合は警告を表示して読み取りを無効にします。管理者権限なしでの実機動作は未検証です。
