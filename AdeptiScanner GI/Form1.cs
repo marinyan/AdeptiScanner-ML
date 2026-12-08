@@ -725,7 +725,19 @@ namespace AdeptiScanner_GI
                         using (Bitmap diagnosticCrop = ImageProcessing.RedactArtifactFooter(img))
                         {
                             string timestamp = DateTime.UtcNow.ToString("yyyy-MM-dd HH-mm-ssff");
-                            diagnosticCrop.Save(Path.Join(Database.appDir, "images", "GenshinArtifactImg_" + timestamp + ".png"));
+                            string imageDir = Path.Join(Database.appDir, "images");
+                            string redactedFile = "GenshinArtifactImg_" + timestamp + ".png";
+                            diagnosticCrop.Save(Path.Join(imageDir, redactedFile));
+                            string ownerStripFile = "";
+                            using (Bitmap ownerStrip = ImageProcessing.GetArtifactOwnerDiagnosticCrop(img,
+                                originalCharacterArea))
+                            {
+                                if (ownerStrip != null)
+                                {
+                                    ownerStripFile = "GenshinOwnerStrip_" + timestamp + ".png";
+                                    ownerStrip.Save(Path.Join(imageDir, ownerStripFile));
+                                }
+                            }
                             using Bitmap filtered = ImageProcessing.getArtifactImg(diagnosticCrop, area, out int[] rows, true,
                                 out bool locked, out bool astralMark, out bool elixirCrafted, out int rarity,
                                 out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea,
@@ -733,8 +745,9 @@ namespace AdeptiScanner_GI
                             Artifact item = ImageProcessing.getArtifacts(filtered, rows, true, tessEngine, locked,
                                 astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea,
                                 diagnosticCrop, area);
-                            bool safeRecovery = ImageProcessing.CanAcceptRedactedArtifact(originalRetry, item,
-                                originalCharacterArea);
+                            string rejectionReason = ImageProcessing.RedactedArtifactRejectionReason(originalRetry,
+                                item, originalCharacterArea);
+                            bool safeRecovery = rejectionReason.Length == 0;
                             if (safeRecovery)
                             {
                                 scannedArtifacts.Add(item);
@@ -744,6 +757,17 @@ namespace AdeptiScanner_GI
                             else
                             {
                                 failedAfterRetry++;
+                                File.WriteAllText(Path.Join(imageDir, "GenshinArtifactFailure_" + timestamp + ".json"),
+                                    JsonConvert.SerializeObject(new
+                                    {
+                                        redactedImage = redactedFile,
+                                        ownerStrip = ownerStripFile,
+                                        reason = rejectionReason,
+                                        originalCharacterArea = originalCharacterArea.ToString(),
+                                        originalRead = originalRetry.ToString(),
+                                        redactedRead = item.ToString()
+                                    }, Formatting.Indented));
+                                AppendStatusText("Not exported: " + rejectionReason + Environment.NewLine, false);
                                 AppendStatusText(item.ToString() + Environment.NewLine, false);
                             }
                             if (!item.IsInvalid() && !safeRecovery)

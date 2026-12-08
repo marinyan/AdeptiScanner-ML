@@ -174,6 +174,21 @@ using (var sampleFooter = new Bitmap(20, 100))
         sampleFooter.GetPixel(10, 95).ToArgb() == Color.White.ToArgb(),
         "Saved failure crop hides only the footer");
 }
+using (var equippedPanel = new Bitmap(100, 100))
+{
+    using (var graphics = Graphics.FromImage(equippedPanel))
+    {
+        graphics.Clear(Color.Red);
+        graphics.FillRectangle(Brushes.Blue, 65, 90, 35, 10);
+    }
+    using var ownerStrip = ImageProcessing.GetArtifactOwnerDiagnosticCrop(equippedPanel,
+        new Rectangle(0, 90, 100, 10));
+    Check(ownerStrip != null && ownerStrip.Width == 55 && ownerStrip.Height == 10
+        && ownerStrip.GetPixel(0, 0).ToArgb() == Color.Red.ToArgb()
+        && ownerStrip.GetPixel(54, 9).ToArgb() == Color.Red.ToArgb()
+        && ImageProcessing.GetArtifactOwnerDiagnosticCrop(equippedPanel, Rectangle.Empty) == null,
+        "Owner diagnostic strip excludes the bottom-right UID region");
+}
 LanguagePack.Activate(scannerRoot, "ja");
 Database.GenerateFilters();
 UiLocalization.Initialize(scannerRoot, "ja");

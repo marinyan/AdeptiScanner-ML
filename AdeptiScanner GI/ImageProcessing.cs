@@ -24,30 +24,52 @@ namespace AdeptiScanner_GI
             return result;
         }
 
+        public static Bitmap GetArtifactOwnerDiagnosticCrop(Bitmap source, Rectangle characterArea)
+        {
+            if (characterArea.Height <= 0) return null;
+            // The equipment label is on the left. The account UID is at the
+            // bottom-right, outside this narrow diagnostic strip.
+            int left = (int)(source.Width * 0.1);
+            int right = (int)(source.Width * 0.65);
+            int height = Math.Min(characterArea.Height, (int)Math.Ceiling(source.Width * 0.12));
+            Rectangle region = Rectangle.Intersect(new Rectangle(left, characterArea.Top,
+                right - left, height), new Rectangle(0, 0, source.Width, source.Height));
+            if (region.Width <= 0 || region.Height <= 0) return null;
+            return source.Clone(region, source.PixelFormat);
+        }
+
+        public static string RedactedArtifactRejectionReason(Artifact original, Artifact candidate,
+            Rectangle originalCharacterArea)
+        {
+            if (candidate.IsInvalid()) return "Redacted candidate is invalid";
+            if (originalCharacterArea.Height > 0) return "Original capture has an equipped-footer band";
+            if (original.character.HasValue || original.unresolvedCharacter || candidate.character.HasValue)
+                return "Equipped owner is unresolved or conflicts with the redacted read";
+            if (original.rarity != candidate.rarity || original.locked != candidate.locked
+                || original.astralMark != candidate.astralMark || original.elixirCrafted != candidate.elixirCrafted)
+                return "Rarity or status differs between original and redacted reads";
+            if (original.piece.HasValue && original.piece.Value.StatKey != candidate.piece.Value.StatKey)
+                return "Slot differs between original and redacted reads";
+            if (original.main.HasValue && (original.main.Value.StatKey != candidate.main.Value.StatKey
+                || original.main.Value.Level != candidate.main.Value.Level))
+                return "Main stat differs between original and redacted reads";
+            if (original.level.HasValue && original.level.Value.Key != candidate.main.Value.Level)
+                return "Level differs between original and redacted reads";
+            if (original.set.HasValue && original.set.Value.Key != candidate.set.Value.Key)
+                return "Set differs between original and redacted reads";
+            if (original.subs != null && original.subs.Any(sub => !candidate.subs.Any(read =>
+                read.StatKey == sub.StatKey && read.StatValue == sub.StatValue
+                && read.IsUnactivated == sub.IsUnactivated)))
+                return "Substats differ between original and redacted reads";
+            return "";
+        }
+
         public static bool CanAcceptRedactedArtifact(Artifact original, Artifact candidate,
             Rectangle originalCharacterArea)
         {
             // Redaction can hide the equipped footer. Never infer an empty GOOD
             // location from a capture where the footer may have been visible.
-            if (candidate.IsInvalid() || originalCharacterArea.Height > 0
-                || original.character.HasValue || original.unresolvedCharacter || candidate.character.HasValue
-                || original.rarity != candidate.rarity || original.locked != candidate.locked
-                || original.astralMark != candidate.astralMark || original.elixirCrafted != candidate.elixirCrafted)
-                return false;
-            if (original.piece.HasValue && original.piece.Value.StatKey != candidate.piece.Value.StatKey)
-                return false;
-            if (original.main.HasValue && (original.main.Value.StatKey != candidate.main.Value.StatKey
-                || original.main.Value.Level != candidate.main.Value.Level))
-                return false;
-            if (original.level.HasValue && original.level.Value.Key != candidate.main.Value.Level)
-                return false;
-            if (original.set.HasValue && original.set.Value.Key != candidate.set.Value.Key)
-                return false;
-            if (original.subs != null && original.subs.Any(sub => !candidate.subs.Any(read =>
-                read.StatKey == sub.StatKey && read.StatValue == sub.StatValue
-                && read.IsUnactivated == sub.IsUnactivated)))
-                return false;
-            return true;
+            return RedactedArtifactRejectionReason(original, candidate, originalCharacterArea).Length == 0;
         }
 
         public static List<Point> getArtifactGrid(Bitmap areaImg, bool saveImages, Point coordOffset)
