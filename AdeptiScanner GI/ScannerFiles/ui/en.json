@@ -1,6 +1,12 @@
 {
   "id": "en", "displayName": "English",
   "controls": {
+    "classificationTab": "Classify", "classificationGood": "GOOD export file:", "classificationRules": "Rules file:",
+    "classificationBrowse": "Browse", "classificationNote": "GOOD and the game stay unchanged. Matching Doll-owner sidecars are included. Categories are suggestions; this does not discard, lock or mark items.",
+    "classificationRun": "Create classification report", "classificationReady": "Select a GOOD file to begin.",
+    "classificationMissing": "Select an existing GOOD file and rules file.", "classificationRunning": "Classifying...",
+    "classificationExcellent": "Excellent candidates", "classificationHold": "Hold", "classificationReview": "Review",
+    "classificationDone": "Classification reports saved", "classificationError": "Classification failed",
     "gameLanguageLabel": "Game language:", "uiLanguageLabel": "Scanner language:", "diagnosticsLabel": "Save OCR diagnostics",
     "captureArtifactMissingTitle": "Artifact area not found", "captureArtifactMissing": "Artifact details were not found. Select an artifact so its details panel is visible, then capture again.",
     "captureGameFocusFailedTitle": "Game window not focused", "captureGameFocusFailed": "Could not find or focus Genshin Impact. Open the game and select an item. If it remains behind the scanner, restart the scanner as administrator.",

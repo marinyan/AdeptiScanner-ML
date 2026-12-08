@@ -106,6 +106,7 @@ namespace AdeptiScanner_GI
             gameLanguageId = LanguagePack.Current.Id;
             uiLanguageId = UiLocalization.Current.Id;
             InitializeLanguageControls();
+            ClassificationUi.Attach(tabControl1);
             label_dataversion.Text = "Data: " + Database.dataVersion;
             label_appversion.Text = "Program: V" + Database.programVersion;
             label_admin.Text = "Admin: " + IsAdministrator();

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "sourceUrl": "https://gensakuwomitai.net/genshin-seiibutsu/",
+  "rules": [
+    {
+      "id": "attack-flower-plume-high-score",
+      "category": "excellent",
+      "priority": 100,
+      "reason": "攻撃型の花・羽で参考スコア35以上。キャラクター適性と必要な元素チャージ量は未評価です。",
+      "when": {
+        "minRarity": 5,
+        "minLevel": 20,
+        "maxLevel": 20,
+        "slotKeys": ["flower", "plume"],
+        "substatsAll": ["critRate_", "critDMG_"],
+        "scoreProfile": "attack",
+        "scoreMin": 35
+      }
+    }
+  ]
+}

@@ -3,6 +3,33 @@ using Newtonsoft.Json.Linq;
 using Tesseract;
 using System.Drawing;
 
+if ((args.Length == 3 || args.Length == 4) && args[0] == "--classify")
+{
+    string goodFile = args[1];
+    string sidecarFile = goodFile.EndsWith(".GOOD.json", StringComparison.OrdinalIgnoreCase)
+        ? goodFile[..^".GOOD.json".Length] + ".unsupported-locations.json" : "";
+    JObject goodInput = JObject.Parse(File.ReadAllText(goodFile));
+    JObject sidecarInput = File.Exists(sidecarFile)
+        ? JObject.Parse(File.ReadAllText(sidecarFile)) : null;
+    JObject rulesInput = JObject.Parse(File.ReadAllText(args[2]));
+    JObject result = ArtifactClassification.Classify(goodInput, sidecarInput!, rulesInput);
+    if (args.Length == 4)
+    {
+        string outputPrefix = Path.GetFullPath(args[3]);
+        Directory.CreateDirectory(Path.GetDirectoryName(outputPrefix)!);
+        result["inputGoodFile"] = Path.GetFileName(goodFile);
+        result["inputSidecarFile"] = sidecarInput == null ? null : Path.GetFileName(sidecarFile);
+        result["rulesFile"] = Path.GetFileName(args[2]);
+        File.WriteAllText(outputPrefix + ".classification.json", result.ToString());
+        File.WriteAllText(outputPrefix + ".classification.csv",
+            ArtifactClassification.ToCsv(result), new System.Text.UTF8Encoding(true));
+    }
+    Console.WriteLine($"GOOD={result.Value<int>("goodArtifactCount")}, " +
+        $"sidecar={result.Value<int>("unsupportedLocationCount")}, " +
+        $"categories={result["categoryCounts"]}");
+    return;
+}
+
 static void Check(bool value, string name)
 {
     if (!value) throw new Exception("FAILED: " + name);
@@ -47,6 +74,72 @@ string scannerRoot = Path.GetFullPath(args.Length > 0 ? args[0] : "AdeptiScanner
 Database.appDir = scannerRoot;
 LanguagePack.Activate(scannerRoot, "en");
 Database.GenerateFilters();
+var classificationRules = JObject.Parse(File.ReadAllText(Path.Combine(scannerRoot, "classification-rules.json")));
+JObject TestArtifact(int level, bool locked = false) => new()
+{
+    ["setKey"] = "GladiatorsFinale", ["rarity"] = 5, ["level"] = level,
+    ["slotKey"] = "flower", ["mainStatKey"] = "hp",
+    ["substats"] = new JArray(
+        new JObject { ["key"] = "critRate_", ["value"] = 10.0 },
+        new JObject { ["key"] = "critDMG_", ["value"] = 20.0 },
+        new JObject { ["key"] = "atk_", ["value"] = 6.0 }),
+    ["unactivatedSubstats"] = new JArray(), ["location"] = "",
+    ["lock"] = locked, ["astralMark"] = false, ["elixirCrafted"] = false
+};
+var classificationGood = new JObject
+{
+    ["format"] = "GOOD", ["version"] = 3,
+    ["artifacts"] = new JArray(TestArtifact(20), TestArtifact(0), TestArtifact(20, true))
+};
+var classificationSidecar = new JObject
+{
+    ["artifacts"] = new JArray(new JObject
+    {
+        ["ownerKey"] = "Manekina", ["artifact"] = TestArtifact(20)
+    })
+};
+string goodBeforeClassification = classificationGood.ToString();
+var classification = ArtifactClassification.Classify(classificationGood, classificationSidecar, classificationRules);
+Check(classification.Value<int>("goodArtifactCount") == 3 &&
+    classification.Value<int>("unsupportedLocationCount") == 1 &&
+    ((JArray)classification["items"]!).Count == 4,
+    "Classification includes GOOD and Doll sidecar without merging GOOD");
+Check(classificationGood.ToString() == goodBeforeClassification,
+    "Classification never mutates GOOD input");
+Check(classification["items"]![0]!["category"]!.Value<string>() == "excellent" &&
+    classification["items"]![1]!["category"]!.Value<string>() == "hold" &&
+    classification["items"]![0]!["scores"]!["attack"]!.Value<double>() == 46,
+    "Article-based high-score candidate and unenhanced hold");
+var discardRules = JObject.Parse("""
+{"schemaVersion":1,"rules":[{"id":"discard","category":"discardCandidate","priority":5,"reason":"test only","when":{}}]}
+""");
+var discarded = ArtifactClassification.Classify(classificationGood, classificationSidecar, discardRules);
+Check(discarded["categoryCounts"]!["discardCandidate"]!.Value<int>() == 2 &&
+    discarded["categoryCounts"]!["review"]!.Value<int>() == 2,
+    "Equipped and locked artifacts cannot become discard candidates");
+var conflictRules = JObject.Parse("""
+{"schemaVersion":1,"rules":[{"id":"one","category":"excellent","reason":"a","when":{}},{"id":"two","category":"hold","reason":"b","when":{}}]}
+""");
+Check(ArtifactClassification.Classify(classificationGood, null!, conflictRules)["categoryCounts"]!["review"]!.Value<int>() == 3,
+    "Conflicting equal-priority rules require review");
+Check(ArtifactClassification.ToCsv(classification).Split('\n').Length == 6,
+    "CSV contains one header and one row per artifact");
+var characterRules = JObject.Parse("""
+{"schemaVersion":1,"rules":[{"id":"for-Fischl","category":"character","reason":"test only","targetCharacters":["Fischl"],"when":{"setKeys":["GladiatorsFinale"],"scoreProfile":"attack","scoreMin":40}}]}
+""");
+var characterReport = ArtifactClassification.Classify(classificationGood, null!, characterRules);
+Check(characterReport["items"]![0]!["category"]!.Value<string>() == "character" &&
+    characterReport["items"]![0]!["targetCharacters"]![0]!.Value<string>() == "Fischl",
+    "Character-specific rule and score profile are configurable");
+bool invalidProfileRejected = false;
+try
+{
+    ArtifactClassification.Classify(classificationGood, null!, JObject.Parse("""
+    {"schemaVersion":1,"rules":[{"id":"bad","category":"excellent","reason":"bad","when":{"scoreProfile":"mystery","scoreMin":20}}]}
+    """));
+}
+catch (ArgumentException) { invalidProfileRejected = true; }
+Check(invalidProfileRejected, "Unknown score profile is rejected");
 Check(Database.Pieces.Count == 5 && Database.WeaponNames.Count == 253, "English dictionary regression");
 Check(Database.WeaponNames.Any(x => x.Key == "ExaiphanesBlade" && x.Text == "Exaiphanes Blade") &&
     Database.WeaponLevels.Any(x => x.Key.Key == "ExaiphanesBlade" &&
