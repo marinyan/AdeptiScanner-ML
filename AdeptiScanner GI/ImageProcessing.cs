@@ -1231,7 +1231,7 @@ namespace AdeptiScanner_GI
             int left = (int)Math.Round(panel.Width * 0.15); // exclude the character portrait
             // Saved rejected panels may have black padding below the footer.
             // The visible equipment banner is about one eighth of panel width.
-            int footerHeight = Math.Min(charArea.Height, (int)Math.Ceiling(panel.Width * 0.12));
+            int footerHeight = Math.Min(charArea.Height, (int)Math.Ceiling(panel.Width * 0.115));
             Rectangle source = new Rectangle(panel.X + left, panel.Y + charArea.Top,
                 panel.Width - left, footerHeight);
             if (source.Width <= 0 || !new Rectangle(0, 0, originalImage.Width, originalImage.Height).Contains(source))
@@ -1244,6 +1244,7 @@ namespace AdeptiScanner_GI
 
             List<CharacterNameData> exactReads = new();
             List<CharacterNameData> nearReads = new();
+            List<(CharacterNameData Match, int Scale, int Distance, string Raw)> allReads = new();
             foreach (int scale in new[] { 1, 2, 3 })
             {
                 using Bitmap scan = new Bitmap(sourceRow.Width * scale, sourceRow.Height * scale);
@@ -1253,8 +1254,11 @@ namespace AdeptiScanner_GI
                     graphics.DrawImage(sourceRow, 0, 0, scan.Width, scan.Height);
                 }
                 using var page = tessEngine.Process(scan, (PageSegMode)LanguagePack.Current.RowPageSegMode);
-                Database.FindClosestMatch(page.GetText(), Database.Characters,
+                string raw = page.GetText();
+                Database.FindClosestMatch(raw, Database.Characters,
                     out CharacterNameData? match, out int distance);
+                if (match.HasValue)
+                    allReads.Add((match.Value, scale, distance, raw));
                 if (match.HasValue && distance == 0)
                     exactReads.Add(match.Value);
                 else if (match.HasValue && distance == 1)
@@ -1268,6 +1272,73 @@ namespace AdeptiScanner_GI
             if (exactReads.Count == 1 && nearReads.Count >= 2 &&
                 nearReads.All(read => read.Key == exactReads[0].Key))
                 return exactReads[0];
+
+            // Some fonts lose different glyph strokes at different thresholds.
+            // Probe only unresolved labels, then require agreement across scales
+            // and either a near-exact read or a unique name prefix.
+            foreach (int scale in new[] { 1, 2, 3 })
+            foreach (int threshold in LanguagePack.Current.OwnerLabelThresholds)
+            {
+                if (threshold <= 0 || threshold >= 255) continue;
+                using Bitmap scan = new Bitmap(sourceRow.Width * scale, sourceRow.Height * scale);
+                using (Graphics graphics = Graphics.FromImage(scan))
+                {
+                    graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    graphics.DrawImage(sourceRow, 0, 0, scan.Width, scan.Height);
+                }
+                for (int y = 0; y < scan.Height; y++)
+                for (int x = 0; x < scan.Width; x++)
+                {
+                    Color pixel = scan.GetPixel(x, y);
+                    int brightness = (pixel.R + pixel.G + pixel.B) / 3;
+                    scan.SetPixel(x, y, brightness >= threshold ? Color.Black : Color.White);
+                }
+                using var page = tessEngine.Process(scan, PageSegMode.SingleLine);
+                string raw = page.GetText();
+                Database.FindClosestMatch(raw, Database.Characters,
+                    out CharacterNameData? match, out int distance);
+                if (match.HasValue)
+                {
+                    allReads.Add((match.Value, scale, distance, raw));
+                    if (distance == 0) exactReads.Add(match.Value);
+                }
+            }
+            consensus = exactReads.GroupBy(read => read.Key).Where(group => group.Count() >= 2).ToList();
+            if (consensus.Count == 1)
+                return consensus[0].First();
+
+            string suffix = LanguagePack.Current.Normalize(LanguagePack.Current.EquippedSuffix);
+            var supported = allReads.Where(read => read.Distance <= 3 &&
+                (suffix.Length == 0 || LanguagePack.Current.Normalize(read.Raw).Contains(suffix)))
+                .GroupBy(read => read.Match.Key)
+                .Where(group => group.Count() >= 3 && group.Select(read => read.Scale).Distinct().Count() >= 2)
+                .ToList();
+            if (supported.Count != 1)
+                return null;
+            var winner = supported[0];
+            bool nearExact = winner.Any(read => read.Distance <= 1);
+            string name = LanguagePack.Current.Normalize(winner.First().Match.GetPlainText());
+            string prefix = LanguagePack.Current.Normalize(LanguagePack.Current.EquippedPrefix);
+            if (name.StartsWith(prefix)) name = name.Substring(prefix.Length);
+            if (suffix.Length > 0 && name.EndsWith(suffix))
+                name = name.Substring(0, name.Length - suffix.Length);
+            string observedName = string.Concat(winner.Select(read =>
+            {
+                string normalized = LanguagePack.Current.Normalize(read.Raw);
+                return suffix.Length > 0 ? normalized.Replace(suffix, "") : normalized;
+            }));
+            int distinctNameGlyphs = name.Distinct().Count();
+            bool nameEvidence = distinctNameGlyphs > 0 &&
+                name.Distinct().Count(glyph => observedName.Contains(glyph)) >= Math.Min(2, distinctNameGlyphs);
+            string nameStart = name.Substring(0, Math.Min(2, name.Length));
+            bool uniquePrefix = nameStart.Length == 2 &&
+                Database.Characters.Where(character =>
+                    LanguagePack.Current.Normalize(character.GetPlainText()).StartsWith(prefix + nameStart))
+                    .Select(character => character.Key).Distinct().Count() == 1 &&
+                winner.Where(read => LanguagePack.Current.Normalize(read.Raw).Contains(nameStart))
+                    .Select(read => read.Scale).Distinct().Count() >= 2;
+            if ((nearExact && nameEvidence) || uniquePrefix)
+                return winner.First().Match;
             return null;
         }
 

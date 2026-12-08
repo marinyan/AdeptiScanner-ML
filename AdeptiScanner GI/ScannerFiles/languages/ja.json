@@ -13,6 +13,7 @@
     135,
     140
   ],
+  "ownerLabelThresholds": [120, 135, 140],
   "mainStatLabelStartRatio": 0.035,
   "mainStatLabelWidthRatio": 0.39,
   "minSimilarity": 0.7,

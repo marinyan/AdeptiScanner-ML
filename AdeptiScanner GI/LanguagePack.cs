@@ -22,6 +22,7 @@ namespace AdeptiScanner_GI
         public int TextRowPadding { get; set; } = 3;
         public bool RetrySubstatsOnOriginalImage { get; set; }
         public List<int> MainStatLabelThresholds { get; set; } = new();
+        public List<int> OwnerLabelThresholds { get; set; } = new();
         public double MainStatLabelStartRatio { get; set; } = 0.035;
         public double MainStatLabelWidthRatio { get; set; } = 0.39;
         public double MinSimilarity { get; set; } = 0.65;

@@ -404,6 +404,33 @@ finally
         Directory.Delete(fixtureRoot, true);
 }
 Console.WriteLine("All language pack tests passed.");
+if (args.Length == 4 && args[2] == "owner-replay" && Directory.Exists(args[1]) && File.Exists(args[3]))
+{
+    LanguagePack.Activate(scannerRoot, "ja");
+    Database.GenerateFilters();
+    ApplySavedCustomCharacterNames(scannerRoot);
+    JObject manifest = JObject.Parse(File.ReadAllText(args[3]));
+    using var ownerEngine = new TesseractEngine(Path.Combine(scannerRoot, "tessdata"), LanguagePack.Current.OcrModel);
+    foreach (JObject entry in (JArray)manifest["recovered"]!)
+    {
+        string file = Path.Combine(args[1], entry.Value<string>("screenshot")!);
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file)))
+            .ToLowerInvariant();
+        Check(hash == entry.Value<string>("screenshotSha256"), "owner evidence image hash");
+        using var screenshot = new Bitmap(file);
+        Rectangle area = new Rectangle(0, 0, screenshot.Width, screenshot.Height);
+        using var filtered = ImageProcessing.getArtifactImg(screenshot, area, out int[] rows, false,
+            out bool locked, out bool astralMark, out bool elixirCrafted, out int rarity,
+            out Rectangle typeMainArea, out Rectangle levelArea, out Rectangle subArea,
+            out Rectangle setArea, out Rectangle charArea);
+        Artifact item = ImageProcessing.getArtifacts(filtered, rows, false, ownerEngine, locked,
+            astralMark, elixirCrafted, rarity, typeMainArea, levelArea, subArea, setArea, charArea,
+            screenshot, area);
+        Check(item.character?.Key == entry.Value<string>("owner") && !item.unresolvedCharacter,
+            "owner OCR " + Path.GetFileName(file));
+    }
+    return;
+}
 if (args.Length == 7 && args[2] == "label-probe" && File.Exists(args[1]))
 {
     LanguagePack.Activate(scannerRoot, "ja");
@@ -456,14 +483,17 @@ if (args.Length > 1 && File.Exists(args[1]))
     Console.WriteLine("Saved Japanese screenshot: game=" + gameArea + ", artifact=" + artifactArea);
     if (artifactArea != Rectangle.Empty)
     {
-        using var gridImage = new Bitmap(artifactArea.X, screenshot.Height);
-        using (var graphics = Graphics.FromImage(gridImage))
-            graphics.DrawImage(screenshot, new Rectangle(0, 0, gridImage.Width, gridImage.Height),
-                new Rectangle(0, 0, gridImage.Width, gridImage.Height), GraphicsUnit.Pixel);
-        var gridPoints = ImageProcessing.equalizeGrid(
-            ImageProcessing.getArtifactGrid(gridImage, false, Point.Empty), screenshot.Height / 20, artifactArea.X / 20);
-        Console.WriteLine("Saved Japanese screenshot grid: " + gridPoints.Count + " positions; first row=" +
-            string.Join(", ", gridPoints.Take(10)));
+        if (artifactArea.X > 0)
+        {
+            using var gridImage = new Bitmap(artifactArea.X, screenshot.Height);
+            using (var graphics = Graphics.FromImage(gridImage))
+                graphics.DrawImage(screenshot, new Rectangle(0, 0, gridImage.Width, gridImage.Height),
+                    new Rectangle(0, 0, gridImage.Width, gridImage.Height), GraphicsUnit.Pixel);
+            var gridPoints = ImageProcessing.equalizeGrid(
+                ImageProcessing.getArtifactGrid(gridImage, false, Point.Empty), screenshot.Height / 20, artifactArea.X / 20);
+            Console.WriteLine("Saved Japanese screenshot grid: " + gridPoints.Count + " positions; first row=" +
+                string.Join(", ", gridPoints.Take(10)));
+        }
         using var filtered = ImageProcessing.getArtifactImg(screenshot, artifactArea,
             out int[] rows, false, out bool locked, out bool astralMark, out bool elixirCrafted,
             out int rarity, out Rectangle typeMainArea, out Rectangle levelArea,
